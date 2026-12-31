@@ -53,6 +53,7 @@ The saved trainer records training and validation loss at step 0, every 30 steps
 | Start here | Follow the data |
 | --- | --- |
 | [new.html](../new.html) | Manages cards, live training, chat, and replay. [personal.py](../personal.py) owns the session's model, optimizer, history, and prediction traces. |
+| [cafe-sync.js](../cafe-sync.js) and [cafe-lesson.js](../cafe-lesson.js) | Pair each workshop, guide or studio event with an explanation and two illustrations from [cafe-art.js](../cafe-art.js) and [lab-art.js](../lab-art.js). [Picture controls](workshop.md#follow-the-pictures) browse recent events in this tab without sending requests or changing model state. |
 | [feedback.js](../feedback.js) and [inference.js](../inference.js) | Pack recent context, run controlled comparisons, and display correction experiments. |
 | [documents.js](../documents.js) and [document-core.js](../document-core.js) | Read text, split it into chunks, prepare practice pairs, and fit excerpts into prompts. [documents.py](../documents.py) extracts PDF and DOCX text in a bounded local subprocess. |
 | [document-vectors.js](../document-vectors.js) and [vector-search.js](../vector-search.js) | Build and search the browser’s document index. [vector-map.js](../vector-map.js) draws the results. [vectors.js](../vectors.js) handles Explore’s separate word and note searches. |
@@ -68,6 +69,7 @@ The saved trainer records training and validation loss at step 0, every 30 steps
 | Chat | Question and any added context share 22 tokens and 240 characters. The model can generate up to 24 new tokens. |
 | Workshop training | 1–120 updates per training request, 600 total per session including corrections. |
 | Sessions | Six in-memory workshop models per server, with expiry after 30 idle minutes. |
+| Picture history | Up to 4,096 events in the current tab. Consecutive edits to a draft can share one entry. Resetting the model, clearing documents or reloading the page clears the history. |
 | Documents | Up to six files, 4 MiB each, 100,000 extracted characters in total, and 2,500 chunks. |
 | Chunking | 12–40 tokens per chunk, with 0–10 overlapping tokens. A build uses at most 32 eligible pairs. Search checks all chunks. |
 
@@ -121,10 +123,10 @@ Run from the project folder after [setup](../README.md#start-the-workshop). The 
 .venv/bin/python -m unittest -v test_documents test_serve test_model.TrainingTests
 ```
 
-For browser-side chunking and vector math, use Node.js 20 or newer with its built-in test runner. These tests require no Python model or npm packages.
+For picture playback, browser-side chunking and vector math, use Node.js 20 or newer with its built-in test runner. These tests require no Python model or npm packages.
 
 ```sh
-node --test test_document_core.js test_document_vectors.js
+node --test test_cafe_sync.js test_document_core.js test_document_vectors.js
 ```
 
 **The complete Python suite includes training.** [test_personal.py](../test_personal.py) updates temporary models. [test_inspect.py](../test_inspect.py) trains a fresh practice model when a default run is available. Checks that depend on the default checkpoints skip until you create `runs/default/` with `.venv/bin/python train.py`. Rerun the suite afterward for that coverage.
@@ -141,6 +143,7 @@ node --test test_document_core.js test_document_vectors.js
 | The browser can't connect | Leave the server running. If the port is busy, run `.venv/bin/python serve.py --port 8779` and open [the alternate address](http://127.0.0.1:8779/new). |
 | The guide has no report or returns 503 | Start at [the workshop](http://127.0.0.1:8778/new) or [create the default run](workshop.md#saved-runs) and restart the server. |
 | The trainer says the folder exists | Use a fresh `--out` path and pass that same directory to `serve.py --run`. Check for incomplete files if the previous training process stopped early. |
+| The pictures show an earlier step than the training chart | **Pause** holds the pictures while work continues. **Back** and **Next** move one event at a time. **Resume** continues playback. **Live** jumps to the latest event. Pressing a training button again can add another update. |
 | A question shows `<unk>` or a correction fails | Check spelling and punctuation against this model’s vocabulary. Add missing words to examples and rebuild. |
 | Search shows no passage | Use a distinctive word present in the index and shorten your question. Model embedding search requires a manual selection. |
 | The reader rejects a file | Check the [limits](#limits), remove password protection, or export a shorter plain UTF-8 text sample. |

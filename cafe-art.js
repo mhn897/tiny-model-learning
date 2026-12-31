@@ -225,7 +225,7 @@
     const left = get('left'), right = get('right')
     const handA = get('handA'), handB = get('handB')
     const portrait = get('portrait'), features = get('features')
-    let frame, pose = poses.idle
+    let frame = null, pending, start, elapsed, pose = poses.idle
 
     function reach(arm,hand,side,x,y,angle) {
       const sx = side < 0 ? 186 : 226, sy = 84
@@ -249,16 +249,17 @@
 
     function render({scene='idle'}={}) {
       if (!Object.hasOwn(poses,scene)) scene='idle'
-      cancelAnimationFrame(frame)
+      if (frame !== null) cancelAnimationFrame(frame)
       svg.dataset.scene = scene
       for (const [el,states] of parts) el.style.display = states.includes(scene) ? '' : 'none'
       const from = pose, to = poses[scene]
-      const start = performance.now()
+      start = performance.now()
       const quick = ['brew','serve','encode','cut','search'].includes(scene)
       const duration = quick ? 295 : 460
       get('mouth').setAttribute('d',scene==='error' ? 'M198 61q5-6 10 0' : 'M198 59q5 5 10 0')
       function paint(now) {
-        const t = reduced.matches ? 1 : Math.min(1,Math.max(0,(now-start)/duration))
+        elapsed = Math.max(0,now-start)
+        const t = reduced.matches ? 1 : Math.min(1,elapsed/duration)
         const mix = 1-Math.pow(1-Math.min(1,t*1.9),3)
         pose = to.map((v,i)=>from[i]+mix*(v-from[i]))
         let [lx,ly,rx,ry,tilt] = pose
@@ -285,9 +286,20 @@
           move(get('customer'),-73*(1-mix),0)
         }
         if (scene==='cut'||scene==='encode') move(get('pieces'),-18*(1-mix),-7*arc)
-        if (t<1) frame=requestAnimationFrame(paint)
+        pending = t<1 ? paint : null
+        frame = pending ? requestAnimationFrame(pending) : null
       }
       paint(start)
+    }
+    render.pause = () => {
+      if (frame === null) return
+      cancelAnimationFrame(frame)
+      frame = null
+    }
+    render.resume = () => {
+      if (frame !== null || !pending) return
+      start = performance.now()-elapsed
+      frame = requestAnimationFrame(pending)
     }
     render()
     return render

@@ -12,7 +12,7 @@ import documents
 LAB = Path(__file__).resolve().parent
 PAGES = {"": "index.html", "studio": "studio.html",
          "practice.js": "practice.js", "walkthrough.js": "walkthrough.js"}
-CAFE = ("cafe-art.js", "lab-art.js", "cafe-sync.js")
+CAFE = ("cafe-art.js", "lab-art.js", "cafe-lesson.js", "cafe-sync.js")
 EXPLORERS = (*CAFE, "vectors.js", "inference.js", "feedback.js", "document-core.js",
              "document-vectors.js", "vector-map.js", "vector-search.js", "documents.js")
 PERSONAL_PAGES = {"new": "new.html", "journey.js": "journey.js", "platform.js": "platform.js",

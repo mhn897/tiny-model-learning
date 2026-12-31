@@ -20,9 +20,20 @@ The model reads pieces of text called **tokens**. A token ID works like an item 
 4. Under **More steps**, try **+5**, **+30**, or **+120**. Replay an earlier point on the chart. The chart shows the recorded score and the weights stay at the latest step.
 5. In **Chat**, ask the first question. Select a prediction to see its leading alternatives. Switch attention heads to see which earlier tokens each head weighted. One head gives a partial view of the calculation.
 
-**Follow the pictures.** Live follows actions and server events. **Slow down live steps** makes brief events easier to see. Guide explains a picture or a station on the **Platform map**. Replay reads recorded events. The café and model scenes illustrate the same work. Viewing them adds no extra training steps.
-
 **Bring your own cards.** Use **Paste or import several examples** and **Add rows to examples**. Paste two columns without headers, or choose a UTF-8 `.tsv` or `.txt` file up to 64 KiB. Each line needs one tab between the question and the answer. See the [limits](reference.md#limits) before preparing a large set.
+
+### Follow the pictures
+
+One training step includes several events. Try this during your first prediction to see exactly when the weights change.
+
+1. After **Inspect the first guess**, choose **Pause** beside the café and model pictures. Select **Adjust once (+1 step)** just once.
+2. Use **Next** to move through the events as they arrive. Read the explanation at each stop. The barista guesses what comes next while the model makes predictions. Tasting the drink corresponds to measuring loss. The less probability the model assigns to the right tokens, the greater the penalty.
+3. Predict what happens when the barista turns the dials, then choose **Next**. The optimizer updates the weights. Use **Back** to compare that event with the taste check. You’re looking at the same training step. Pressing **Adjust once (+1 step)** again would train again.
+4. The event counter shows how many events are waiting. Choose **Resume** to play through them or **Live** to jump straight to the newest event.
+
+The same picture controls work in the [guide](http://127.0.0.1:8778/) and [café studio](http://127.0.0.1:8778/studio). The **Live** badge marks current actions and server events. **Guide** explains an example. **Replay** revisits recorded results. In the workshop, **Slow down live steps** gives you more time between events.
+
+**Pause** holds only the two pictures and their explanation. Training, replies and any tour or chart playback keep going. Use the tour or chart’s own controls to pause it too. The picture controls send no requests and keep recent events only in this tab. Reloading clears them.
 
 ## Context and corrections
 

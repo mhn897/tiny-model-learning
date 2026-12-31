@@ -217,6 +217,12 @@
         animate(pulse,[{transform:'translateX(-22px)'},{transform:'translateX(12px)'},{transform:'translateX(0)'}],i*150)
       }
     }
+    render.pause = () => {
+      for (const motion of motions) if (motion.playState === 'running') motion.pause()
+    }
+    render.resume = () => {
+      for (const motion of motions) if (motion.playState === 'paused') motion.play()
+    }
     render()
     return render
   }

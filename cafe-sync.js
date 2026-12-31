@@ -3,15 +3,22 @@
     <style>
       .cafe-alone{position:sticky;top:3px;z-index:5;padding:8px 13px;border:1px solid var(--rule);border-radius:14px;background:var(--card);box-shadow:0 4px 9px #112f3709;margin-bottom:14px}
       .cafe-alone,.pf-bar.cafe-open{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-      .pf-bar.cafe-open>svg,.pf-bar.cafe-open>.pf-text,.pf-bar:not(.cafe-open)>.cafe-state{display:none}
+      .cafe-alone.cafe-open,.pf-bar.cafe-open{grid-template-columns:minmax(0,1fr) auto auto}
+      .pf-bar.cafe-open>svg,.pf-bar.cafe-open>.pf-text,.pf-bar:not(.cafe-open)>.cafe-state,:not(.cafe-open)>.cafe-player{display:none}
       .cafe-actions,.cafe-state{display:flex;align-items:center;gap:7px}
       .cafe-state{min-width:0;color:var(--muted);font:600 13px/1.4 var(--mono)}
-      .cafe-badge{border-radius:5px;background:var(--sky);color:var(--blue);padding:3px 7px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+      .cafe-badge{flex:none;white-space:nowrap;border-radius:5px;background:var(--sky);color:var(--blue);padding:3px 7px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
       .cafe-badge[data-kind=live]{background:var(--mint);color:var(--jade)}
-      .cafe-badge[data-kind=replay]{background:var(--peach);color:var(--warm)}
+      .cafe-badge[data-kind=replay],.cafe-badge[data-kind=paused]{background:var(--peach);color:var(--warm)}
       .cafe-detail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .cafe-actions button.cafe-toggle,.pf-shell .cafe-actions .pf-open{font-size:14px;min-height:34px;padding:5px 10px;color:var(--blue)}
+      :root:has(.cafe-player:focus-within){scroll-padding-top:0!important}
+      .cafe-player{display:flex;align-items:center;gap:5px}
+      .cafe-player button,.cafe-actions button.cafe-toggle,.pf-shell .cafe-actions .pf-open{font-size:14px;min-height:34px;padding:5px 10px;color:var(--blue);white-space:nowrap}
+      .cafe-player .cafe-pause{min-width:80px;color:var(--jade);background:var(--mint);border-color:transparent}
+      .cafe-progress{width:212px;margin-left:6px;font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
+      .cafe-position{display:block;color:var(--ink);font-weight:650}
       #cafeSync{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+      #cafeSync .cafe-explanation{grid-column:1/-1;display:grid;align-items:center;min-height:2.7em;text-align:center;text-wrap:balance;font-weight:500;color:var(--blue);background:var(--sky);border-radius:8px;padding-inline:10px}
       #cafeSync .cafe-frame{width:min(100%,60vh,510px);margin:auto;aspect-ratio:440/148}
       #cafeSync .cafe-frame svg{display:block;width:100%;height:100%;max-width:none}
       #cafeSync .cafe-caption{display:flex;justify-content:center;align-items:baseline;gap:8px;font-size:15px;margin:5px 0 1px;line-height:1.3}
@@ -19,27 +26,50 @@
       #cafeSync .cafe-caption span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
       #cafeSync .cafe-caption .cafe-lab{color:var(--blue)}
       @media(max-width:940px){
+        .cafe-alone.cafe-open,.pf-bar.cafe-open{grid-template-columns:minmax(0,1fr) auto}
+        .cafe-player{grid-column:1/-1;grid-row:2;justify-content:center}
+        .cafe-progress{width:auto;flex:0 1 212px}
         #cafeSync .cafe-caption{display:block;text-align:center;font-size:14px}
-        #cafeSync .cafe-caption span{display:block;white-space:normal}
+        #cafeSync .cafe-caption span{height:2.6em;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
       }
       @media(max-width:730px){
         .cafe-actions{grid-column:2;grid-row:1;gap:4px}
         .cafe-alone,.pf-bar.cafe-open{padding:6px;gap:5px}
-        .cafe-actions button.cafe-toggle,.pf-shell .cafe-actions .pf-open{font-size:12px;padding:4px 6px}
+        .cafe-player{gap:4px}
+        .cafe-player button,.cafe-actions button.cafe-toggle,.pf-shell .cafe-actions .pf-open{font-size:12px;padding:4px 6px}
+        .cafe-player .cafe-pause{min-width:64px}
+        .cafe-progress{margin-left:2px;font-size:12px;line-height:1.25}
         .cafe-state{gap:4px;font-size:11px}
         .cafe-badge{padding:3px 4px;font-size:10px}
+        .cafe-detail{white-space:normal;text-wrap:balance}
         #cafeSync{gap:5px}
+        #cafeSync .cafe-explanation{font-size:14px;min-height:4.05em}
         #cafeSync .cafe-caption{font-size:13px;line-height:1.2}
         #cafeSync .cafe-caption b{font-size:11px}
-        #cafeSync .cafe-caption span{height:2.4em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+        #cafeSync .cafe-caption span{height:2.4em}
+      }
+      @media(max-width:455px){
+        .cafe-player{justify-content:space-between}
+        .cafe-player button{flex:none;padding-inline:4px}
+        .cafe-player .cafe-pause{min-width:58px}
+        .cafe-progress{min-height:3.75em;display:grid;align-content:center}
+        .cafe-position{font-size:11px}
       }
       @media(max-height:450px){.cafe-alone{position:static}}
     </style>
     <div class="cafe-state"><span class="cafe-badge"></span><span class="cafe-detail"></span></div>
+    <div class="cafe-player" role="group" aria-label="Scene playback">
+      <button class="cafe-pause" type="button" aria-controls="cafeSync">Pause</button>
+      <button class="cafe-back" type="button" aria-controls="cafeSync" title="Go back one recorded event" disabled>Back</button>
+      <button class="cafe-next" type="button" aria-controls="cafeSync" title="Show the next recorded event" disabled>Next</button>
+      <button class="cafe-live" type="button" aria-controls="cafeSync" title="Jump to the newest event and follow live" disabled>Live</button>
+      <div class="cafe-progress"><span class="cafe-position"></span><span class="cafe-notice" role="status"></span></div>
+    </div>
     <div class="cafe-actions"><button class="cafe-toggle" type="button" aria-controls="cafeSync" aria-expanded="true">Hide scenes</button></div>
     <div id="cafeSync" role="group" aria-label="The café and the model, side by side">
       <div><div class="cafe-frame" aria-hidden="true"></div><div class="cafe-caption"><b>The café</b><span></span></div></div>
       <div><div class="cafe-frame" aria-hidden="true"></div><div class="cafe-caption"><b class="cafe-lab">Under the hood</b><span></span></div></div>
+      <div class="cafe-explanation"></div>
     </div>`
 
   const scenes = {
@@ -57,7 +87,10 @@
     compare:'Look for similar flavors', rank:'Search the cards', ranked:'Show the closest cards',
     lessons:'Make practice cards', clear:'Put away the recipe book', error:'Pause the order'
   }
-  function describe({result,...e}) {
+  const historyLimit = 4096
+  const short = value => typeof value === 'string' && value.length > 240 ? value.slice(0,239)+'…' : value
+  function describe(e) {
+    const {result,phase,source,action,group,step,loss,index,count,score,mode,missingVector,words,ids,features} = e
     const chat = e.action === 'chat'
     const last = result?.steps?.at(-1)
     let cafeTitle = story[e.phase], labTitle = e.labTitle
@@ -68,8 +101,12 @@
     if (e.phase === 'reply' && !chat) cafeTitle = e.action === 'start' ? 'The machine is ready' : 'Keep the new settings'
     if (e.phase === 'reply' && chat && result) labTitle = result.text || 'The model chose to stop'
     if (e.phase === 'ranked' && !e.count) cafeTitle = 'No matching cards'
-    return {...e,kind:e.kind || (e.phase === 'idle' ? 'guide' : 'live'),scene:e.scene || scenes[e.phase] || 'idle',
-      cafeTitle:e.cafeTitle || cafeTitle,labTitle,token:e.token ?? last?.token,top:e.top ?? last?.top}
+    return {phase,source,action,group,step,loss,index,count,score,mode,missingVector,
+      kind:e.kind || (phase === 'idle' ? 'guide' : 'live'),scene:e.scene || scenes[phase] || 'idle',
+      cafeTitle:short(e.cafeTitle || cafeTitle),labTitle:short(labTitle),token:short(e.token ?? last?.token),
+      words:(phase === 'preview' ? words?.slice(-3) : words?.slice(0,3))?.map(short),ids:ids?.slice(0,3),
+      features:features?.slice(0,8).map(({value}) => ({value})),
+      top:(e.top ?? last?.top)?.slice(0,3).map(({token,p}) => ({token:short(token),p}))}
   }
 
   window.mountCafeSync = (bar,map) => {
@@ -92,32 +129,115 @@
     const [left,right] = stage.querySelectorAll('.cafe-frame')
     const [cafeCaption,labCaption] = stage.querySelectorAll('.cafe-caption span')
     const cafe = window.mountCafeArt(left), lab = window.mountLabArt(right)
-    let current
+    const pause = get('.cafe-pause'), back = get('.cafe-back'), next = get('.cafe-next'), live = get('.cafe-live')
+    const position = get('.cafe-position'), notice = get('.cafe-notice'), explanation = get('.cafe-explanation')
+    const events = []
+    let cursor = -1, mode = 'live', timer, painted
+    function controls() {
+      const paused = mode === 'paused'
+      const pending = events.length - cursor - 1
+      const kind = mode === 'live' ? events[cursor]?.kind : paused ? 'paused' : 'replay'
+      stage.dataset.playback = mode
+      badge.dataset.kind = kind
+      badge.textContent = paused ? 'Paused' : kind === 'live' ? 'Live' : kind === 'replay' ? 'Replay' : 'Guide'
+      pause.textContent = paused ? 'Resume' : 'Pause'
+      pause.title = paused ? 'Play recorded events, then follow live' : 'Pause both pictures while work continues'
+      back.disabled = cursor < 1
+      next.disabled = !pending
+      live.disabled = mode === 'live'
+      position.textContent = 'Event '+(cursor+1)+'/'+events.length+(pending ? ' · '+pending+' waiting' : '')
+      const message = paused ? 'Pictures paused. Work continues.' :
+        pending ? 'Playing recorded events.' : 'Pause to study each step.'
+      if (notice.textContent !== message) notice.textContent = message
+      explanation.setAttribute('aria-live',paused ? 'polite' : 'off')
+    }
     function paint() {
-      cafe(current)
-      lab(current)
+      painted = events[cursor]
+      cafe(painted)
+      lab(painted)
     }
-    toggle.onclick = () => {
-      stage.hidden = !stage.hidden
-      bar.classList.toggle('cafe-open',!stage.hidden)
-      toggle.textContent = stage.hidden ? 'Show scenes' : 'Hide scenes'
-      toggle.setAttribute('aria-expanded',String(!stage.hidden))
-      if (!stage.hidden && current) paint()
-    }
-    return event => {
-      if (event.follow && current?.source !== event.source) return false
-      current = describe(event)
+    function show(index) {
+      cursor = index
+      controls()
+      const current = events[cursor]
       const {scene,phase,kind,action,cafeTitle,labTitle,group,step,loss} = current
       Object.assign(stage.dataset,{scene,phase,kind,action:action || 'examples'})
-      badge.textContent = kind === 'live' ? 'Live' : kind === 'replay' ? 'Replay' : 'Guide'
-      badge.dataset.kind = kind
       const summary = [group || action || 'Examples']
       if (Number.isFinite(step)) summary.push('Step '+step)
       if (Number.isFinite(loss)) summary.push('Loss '+loss.toFixed(3))
       detail.textContent = detail.title = summary.join(' · ')
       cafeCaption.textContent = cafeCaption.title = cafeTitle || 'Follow the order'
       labCaption.textContent = labCaption.title = labTitle || 'Watch the model'
-      if (!stage.hidden) paint()
+      explanation.textContent = window.explainCafeStep?.(current) || ''
+      if (!stage.hidden || phase === 'reset' || phase === 'clear') paint()
+    }
+    function play() {
+      mode = cursor === events.length-1 ? 'live' : 'playing'
+      controls()
+      if (mode === 'playing') timer = setTimeout(() => {
+        show(cursor+1)
+        play()
+      },1400)
+    }
+    pause.onclick = () => {
+      if (mode === 'paused') {
+        cafe.resume?.()
+        lab.resume?.()
+        play()
+      } else {
+        clearTimeout(timer)
+        mode = 'paused'
+        cafe.pause?.()
+        lab.pause?.()
+        controls()
+      }
+    }
+    function step(offset) {
+      clearTimeout(timer)
+      mode = 'paused'
+      show(cursor+offset)
+    }
+    back.onclick = () => step(-1)
+    next.onclick = () => step(1)
+    live.onclick = () => {
+      clearTimeout(timer)
+      mode = 'live'
+      if (cursor < events.length-1) show(events.length-1)
+      else {
+        cafe.resume?.()
+        lab.resume?.()
+        controls()
+      }
+    }
+    toggle.onclick = () => {
+      stage.hidden = !stage.hidden
+      bar.classList.toggle('cafe-open',!stage.hidden)
+      toggle.textContent = stage.hidden ? 'Show scenes' : 'Hide scenes'
+      toggle.setAttribute('aria-expanded',String(!stage.hidden))
+      if (!stage.hidden && painted !== events[cursor]) paint()
+    }
+    controls()
+    return event => {
+      const latest = events.at(-1)
+      if (event.follow && latest?.source !== event.source) return false
+      const frame = describe(event)
+      const clear = frame.phase === 'reset' || frame.phase === 'clear'
+      const failure = frame.phase === 'error' || (frame.action === 'request' && frame.scene === 'error')
+      if (clear || failure) {
+        clearTimeout(timer)
+        mode = 'live'
+        if (clear) events.length = 0
+      }
+      const draft = ['preview','draft','query'].includes(frame.phase) || (frame.phase === 'play' && frame.scene === 'write')
+      if (draft && latest?.phase === frame.phase && latest.scene === frame.scene && latest.source === frame.source &&
+          latest.action === frame.action && (mode === 'live' || cursor < events.length-1)) events.pop()
+      events.push(frame)
+      if (events.length > historyLimit) {
+        events.splice(cursor === 0 ? 1 : 0,1)
+        if (cursor > 0) cursor--
+      }
+      if (mode === 'live') show(events.length-1)
+      else controls()
     }
   }
 })()
