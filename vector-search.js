@@ -2,7 +2,7 @@
   const vectors = window.DocumentVectors
   const delay = ms => new Promise(resolve => setTimeout(resolve,ms))
 
-  window.mountDocumentSearch = ({get,chatHost,ask,feedback,signal,slow,cite,choose,search,resetSearch}) => {
+  window.mountDocumentSearch = ({get,chatHost,ask,feedback,signal,slow,cite,choose,search,resetSearch,dataset}) => {
     if (!vectors || !window.mountVectorMap || !chatHost || !feedback) return
     const docHost = get('Vectors')
     const modes = '<option value="tfidf">Word vectors · TF-IDF</option><option value="model" disabled>Model embeddings · 64D</option>'
@@ -37,9 +37,10 @@
     let state = {}, chunks = [], generation = 0, pending, question, removed = false
     let refreshDocs = false, refreshChat = false, reveal = false, sending = false
     const manual = () => feedback.source() && !feedback.automatic()
-    const inspect = page => (item,target) => {
+    const inspect = page => (item,target,position) => {
       const show = details(item,target)
       window.workshopBeat?.({page,kind:'live',action:'document',phase:'inspect',scene:target ? 'search' : 'encode',
+        diagram:{...(position || point(page === 3 ? chatMap : docMap,item)),chunk:item.chunk.id},scrub:true,
         mode:page === 3 ? chat('Mode').value : get('Mode').value,total:chunks.length,...show,
         cafeTitle:'Read a recipe card',labTitle:'Inspect chunk #' + item.chunk.id + ' only'})
     }
@@ -50,6 +51,7 @@
         attach(hit)
         const added = feedback.automatic()
         window.workshopBeat?.({page:3,kind:'live',action:'document',phase:'pick',scene:'match',
+          diagram:point(chatMap,hit),scrub:true,
           mode:chat('Mode').value,...details(hit),cafeTitle:added ? 'Pin the chosen card' : 'Check the chosen card',
           labTitle:'Chunk #' + hit.chunk.id + (added ? ' added for one send' : ' did not fit')})
       }
@@ -59,6 +61,9 @@
       : mode === 'keyword' ? 'Think of ticking items off a shopping list. Each bar shows how much of the list matched. Rare words count more.'
       : 'On a noticeboard, “Maple” stands out if several cards say “opening”. TF-IDF gives extra weight to words frequent on one card but rare across cards.'
 
+    function point(map,hit) {
+      if (hit) return {...map.diagram(hit.chunk.id),dataset:dataset()}
+    }
     function details(hit,target) {
       return hit ? {index:hit.chunk.id,features:hit.features,score:hit.score,words:hit.terms,
         missingVector:target && (!target.features.length || !hit.features.length)} : {}
@@ -80,6 +85,7 @@
           const last = items.at(-1)
           const comparing = Number.isFinite(last.score)
           window.workshopBeat?.({page:chatting ? 3 : 5,kind:'live',action:'document',mode,...sequence(),
+            diagram:point(chatting ? chatMap : docMap,last),
             phase:comparing ? 'compare' : 'index',scene:comparing ? 'search' : 'encode',
             total:chunks.length,...details(last,target),
             cafeTitle:comparing ? 'Check a recipe' : 'Mark the recipe card',
@@ -107,7 +113,7 @@
     }
     async function run(map,mode,text,job,follow = false) {
       const emit = (phase,count,hit) => {
-        signal({action:'document',chat:map === chatMap,phase,mode,count,...details(hit),...sequence(follow)})
+        signal({action:'document',chat:map === chatMap,phase,mode,count,diagram:point(map,hit),...details(hit),...sequence(follow)})
         follow = true
       }
       let index = indexes.get(mode)
@@ -118,7 +124,7 @@
         if (!index || job !== generation) return
         indexes.set(mode,index)
         if (!text) window.workshopBeat?.({page:map === chatMap ? 3 : 5,kind:'live',action:'document',
-          phase:'indexed',scene:'file',mode,count:chunks.length,...details(index.items.at(-1)),...sequence(),
+          phase:'indexed',scene:'file',mode,count:chunks.length,diagram:point(map,index.items.at(-1)),...details(index.items.at(-1)),...sequence(),
           cafeTitle:'File the recipe cards',labTitle:chunks.length + ' vectors ready to search'})
       }
       map.ready(index)
@@ -312,6 +318,10 @@
       note(citation ? 'Last send · ' + citation + ' · The passage was used once.' : 'Last send · No document passage used.')
       return keepMap
     }
-    return {replace,find,edit,update,beforeSend,sent,focus:id => docMap.focus(id)}
+    function project(spot) {
+      docMap.project(spot)
+      chatMap.project(spot)
+    }
+    return {replace,find,edit,update,beforeSend,sent,focus:id => docMap.focus(id),point:hit => point(docMap,hit),project}
   }
 })()

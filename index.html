@@ -180,11 +180,12 @@ footer{border-top:1px solid var(--rule);padding:26px 0 45px}
     </form>
     <p class="small" id="sampling" hidden>Imagine a raffle for the next word. At zero the favorite always wins. Turn up temperature to give long shots a better chance. Try the same prompt twice.</p>
     <div id="feedback" role="status" class="small" aria-live="polite">Waiting for the local model…</div>
+    <p id="comparisonNote" class="warning notice small" hidden>That comparison has been replaced. Its recorded numbers are still on the timeline. Choose Live for the latest replies.</p>
     <div class="stack" id="predictions" hidden>
       <div class="row start tokens" id="promptTokens" aria-label="Input tokens"></div>
       <p class="warning notice small" id="unknown" hidden></p>
       <div class="pair" id="answers"></div>
-      <p class="small">Pick a step to see the three likeliest tokens just before that choice. At zero the bars show the original model probabilities. Above zero they include the temperature adjustment. A high percentage can still accompany a wrong fact.</p>
+      <p class="small">Pick a step in either reply to compare both sets of guesses on the same timeline. At zero the bars show the original model probabilities. Above zero they include the temperature adjustment. A high percentage can still accompany a wrong fact.</p>
     </div>
   </section>
   <div class="read" id="lessons">
@@ -341,10 +342,11 @@ const guideFrames = new Map()
 let guideSource = "play", guideSection
 function guideBeat(source,event,follow=false) {
   if (!paintGuide) return
-  if (event) guideFrames.set(source,{source,kind:"guide",action:source,phase:source,...event})
+  if (event) guideFrames.set(source,{source,kind:"guide",action:source,phase:source,...event,scrub:false})
   if (follow && source !== guideSource) return
   guideSource = source
-  paintGuide(guideFrames.get(source) || {kind:"guide",scene:"idle",phase:"loading",labTitle:"Loading the example"})
+  const frame = guideFrames.get(source) || {kind:"guide",scene:"idle",phase:"loading",labTitle:"Loading the example"}
+  paintGuide(event?.scrub ? {...frame,scrub:true} : frame)
 }
 function highlight() {
   const offset = parseFloat(document.documentElement.style.scrollPaddingTop) || 0
@@ -372,12 +374,13 @@ async function api(route,payload,signal) {
   if (!response.ok) throw new Error(body.error || "Request failed. Try again.")
   return body
 }
-function job(button,feedback,target) {
+function job(button,feedback) {
   let current
   const clear = message => {
     current?.abort()
     current = null
-    id(target).hidden = true
+    cards = []
+    showComparison()
     id(button).disabled = false
     show(feedback,message)
   }
@@ -390,7 +393,6 @@ function job(button,feedback,target) {
       const result = await request(controller.signal)
       if (controller !== current) return
       show(feedback,render(result))
-      id(target).hidden = false
     } catch (error) {
       if (controller === current) {
         guideBeat("play",{scene:"error",action:"request",cafeTitle:"Pause the order",labTitle:"Request failed"},true)
@@ -408,6 +410,22 @@ function job(button,feedback,target) {
   }
   return {clear,start}
 }
+let cards = [], comparisonRun = 0, latestPrediction = 0, replayPrediction
+function showComparison() {
+  const unavailable = replayPrediction && (!cards.length || comparisonRun !== replayPrediction.run)
+  id("comparisonNote").hidden = !unavailable
+  id("predictions").hidden = !cards.length || Boolean(unavailable)
+  if (!id("predictions").hidden) {
+    for (const item of cards) item.draw(replayPrediction?.index ?? latestPrediction)
+  }
+}
+window.addEventListener("workshop-selection",({detail:{frame,mode}}) => {
+  const selected = mode !== "live" && frame.diagram?.type === "comparison" ? frame.diagram : null
+  if (selected || replayPrediction) {
+    replayPrediction = selected
+    showComparison()
+  }
+})
 function outputCard(title,result) {
   const card = node("div",undefined,"answer stack")
   const select = node("select")
@@ -415,8 +433,13 @@ function outputCard(title,result) {
   result.steps.forEach((step,i) => select.add(new Option("Step "+(i+1)+" · "+step.token,i)))
   const bars = node("div",undefined,"odds")
   bars.setAttribute("aria-live","polite")
-  function draw() {
+  function draw(index) {
     bars.replaceChildren()
+    select.selectedIndex = Math.min(index,result.steps.length-1)
+    if (!result.steps[index]) {
+      bars.append(node("span","Reply ended before step "+(index+1),"small"))
+      return
+    }
     for (const choice of result.steps[select.selectedIndex].top) {
       const track = node("div",undefined,"track")
       const fill = node("span")
@@ -426,17 +449,19 @@ function outputCard(title,result) {
     }
   }
   select.onchange = () => {
-    draw()
+    latestPrediction = select.selectedIndex
+    replayPrediction = null
+    showComparison()
     const point = result.steps[select.selectedIndex]
     guideBeat("play",{scene:"serve",action:"chat",group:title,kind:"replay",step:select.selectedIndex+1,
+      scrub:true,diagram:{type:"comparison",run:comparisonRun,index:latestPrediction},
       token:point.token,top:point.top,cafeTitle:"Check one item",labTitle:point.token==="<eos>"?"The model stopped":"Chose “"+point.token+"”"})
   }
-  draw()
   const end = result.steps.at(-1).token === "<eos>" ? "End signal reached" : "24-token limit reached"
   card.append(node("h3",title,"tag"),node("p",result.text || "Empty reply","result"),node("span",end,"small"),select,bars)
-  return card
+  return {card,draw}
 }
-const generation = job("run","feedback","predictions")
+const generation = job("run","feedback")
 function generate(initial=false) {
   const prompt = id("prompt").value.trim()
   const temperature = Number(id("heat").value)
@@ -448,9 +473,14 @@ function generate(initial=false) {
       chips("promptTokens",["<bos>",...after.tokens,"<answer>"],after.unknown)
       id("unknown").hidden = !after.unknown.length
       show("unknown","Unfamiliar pieces become <unk> — "+after.unknown.join(", "))
-      id("answers").replaceChildren(outputCard("Before training",before),outputCard("After training",after))
+      comparisonRun++
+      latestPrediction = 0
+      cards = [outputCard("Before training",before),outputCard("After training",after)]
+      id("answers").replaceChildren(...cards.map(item=>item.card))
+      showComparison()
       const point = after.steps[0]
       guideBeat("play",{scene:"serve",action:"chat",group:"After training",kind:"replay",step:1,
+        diagram:{type:"comparison",run:comparisonRun,index:0},
         token:point.token,top:point.top,cafeTitle:"Hand over the first item",
         labTitle:point.token==="<eos>"?"The model stopped":"First token · "+point.token},true)
       return "Input · "+after.tokens.length+" prompt tokens plus two markers. Raw replies below."
@@ -467,6 +497,7 @@ id("heat").oninput = id("prompt").oninput = changed
 for (const button of document.querySelectorAll("[data-prompt]")) {
   button.onclick = () => { id("prompt").value = button.dataset.prompt; generate() }
 }
+let selectedStep
 function plot(history) {
   const svg = id("loss")
   const w = svg.clientWidth
@@ -496,10 +527,14 @@ function plot(history) {
     add("text",{x:mark,y:213,"text-anchor":"middle"},minimum.step)
   }
   for (const row of [data[0],data.at(-1)]) add("text",{x:x(row.step),y:213,"text-anchor":"middle"},row.step)
+  if (Number.isInteger(selectedStep) && selectedStep >= data[0].step) {
+    const point = x(selectedStep)
+    add("line",{x1:point,x2:point,y1:10,y2:bottom,stroke:"var(--ink)","stroke-width":1.5})
+  }
   for (const [key,color,dash] of [["train_loss","var(--blue)","none"],["val_loss","var(--jade)","6 4"]]) {
     const points = data.map(row => x(row.step)+","+y(row[key])).join(" ")
     add("polyline",{points,stroke:color,fill:"none","stroke-width":2.5,"stroke-dasharray":dash})
-    for (const row of data) add("circle",{cx:x(row.step),cy:y(row[key]),r:2.5,fill:color})
+    for (const row of data) add("circle",{cx:x(row.step),cy:y(row[key]),r:row.step===selectedStep ? 5 : 2.5,fill:color})
   }
 }
 function addRow(table,label,...cells) {
@@ -539,6 +574,23 @@ function describe(report) {
   id("zoomLabel").hidden = history.length < 3
   id("zoom").checked = history.length >= 3
   id("zoom").onchange = () => plot(history)
+  let previousZoom
+  window.addEventListener("workshop-selection",({detail:{frame}}) => {
+    const step = frame.diagram?.section === "train" ? frame.step : undefined
+    if (selectedStep === step) return
+    selectedStep = step
+    if (step === 0) {
+      previousZoom = id("zoom").checked
+      id("zoom").checked = false
+    } else if (previousZoom !== undefined) {
+      id("zoom").checked = previousZoom
+      previousZoom = undefined
+    }
+    Array.from(id("observations").rows).forEach((row,i) => {
+      row.style.background = history[i].step === step ? "var(--sky)" : ""
+    })
+    plot(history)
+  })
   new ResizeObserver(() => plot(history)).observe(id("loss"))
   for (const [label,record] of [["Before",before],["After",after]]) addRow("exam",label,record.loss.toFixed(4),record.correct+" / "+record.total)
   const {cafe,votes} = after.by_kind

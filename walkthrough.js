@@ -22,7 +22,7 @@
     @container (max-width:290px){.walk-controls button{padding-inline:6px}.walk-controls .walk-play{min-width:72px}}
     @media(prefers-reduced-motion:no-preference){
       .walk svg *{transition:transform .65s ease-in-out,opacity .4s,fill .4s,width .7s,stroke-dashoffset .75s}
-      .walk:has(.walk-seek:focus) svg *{transition:none}
+      .walk:has(.walk-seek:focus) svg *,.walk.held svg *{transition:none}
     }
   `
   document.head.append(style)
@@ -91,7 +91,7 @@
       seek.max = frames.length
       seek.hidden = false
       controls.hidden = false
-      let current = 0, timer
+      let current = 0, latest = 0, timer
       const last = frames.length - 1
       function stop() {
         clearTimeout(timer)
@@ -99,8 +99,7 @@
         play.textContent = current === last ? "↻ Replay" : "▶ Play"
         replay.hidden = current === last
       }
-      function show(index,playing=false,follow=false) {
-        if (!follow) stopActive?.()
+      function display(index) {
         current = Math.max(0,Math.min(index,last))
         stop()
         counter.textContent = "Step " + (current+1) + " of " + frames.length
@@ -110,8 +109,13 @@
         next.disabled = current === last
         paragraphs.forEach((p,i) => { p.style.visibility = i === current ? "visible" : "hidden" })
         draw(current)
+      }
+      function show(index,playing=false,follow=false) {
+        if (!follow) stopActive?.()
+        display(index)
+        latest = current
         window.guideBeat?.(section,{group:"Lesson · "+(current+1)+" / "+frames.length,
-          labTitle:frames[current][0],...cues[current]},follow)
+          diagram:{type:"lesson",section,index:current},scrub:!follow,labTitle:frames[current][0],...cues[current]},follow)
         if (playing && current < last) {
           play.textContent = "Ⅱ Pause"
           timer = setTimeout(() => show(current+1,true,true),delay)
@@ -132,6 +136,18 @@
         event.preventDefault()
         show(steps[event.key])
       }
+      window.addEventListener("workshop-selection",({detail:{frame,mode}}) => {
+        const held = mode !== "live"
+        const d = frame.diagram
+        root.classList.toggle("held",held)
+        if (held) stop()
+        for (const button of [play,replay]) {
+          button.disabled = held
+          button.title = held ? "Choose Live to play the lesson" : button === replay ? "Replay from the start" : ""
+        }
+        const index = d?.type === "lesson" && d.section === section ? d.index : latest
+        if (index !== current) display(index)
+      })
       show(0,false,true)
     }).catch(() => {
       window.guideBeat?.(section,cue("error","Pause the order",{action:"request",labTitle:"Local run unavailable"}),true)
@@ -159,7 +175,7 @@
     })
     return {
       cues:["Shuffle the order slips","File the practice orders","Save some for a quiz","Seal the final orders"]
-        .map(title=>cue("file",title,{action:"sort"})),
+        .map((title,i)=>cue("file",title,{action:"sort",count:i ? sizes[i-1] : total,total})),
       frames:[
         ["Shuffle the examples",total+" cards each have a question and the right answer. Each mark stands for part of this deck."],
         ["Set aside practice material",sizes[0]+" practice cards teach the model. Their answers guide changes to the dials, or weights."],
@@ -214,7 +230,7 @@
         cue("write","Mark its place on the slip",{words:trace.tokens.slice(-3)}),
         cue("encode","Pair the item with its place",{kind:"replay",words:[trace.tokens[index]],ids:[trace.ids[index]],component:token[0],offset:position[0]}),
         cue("search","Scan earlier clues",{action:"attention",words:words.slice(0,2)}),
-        cue("brew","Try the saved recipe",{kind:"replay",words:trace.tokens.slice(-3),top:trace.top})
+        cue("brew","Try the saved recipe",{kind:"replay",words:trace.tokens.slice(-3),top:trace.top,target:"8",probability:trace.target_p})
       ],
       frames:[
         ["Look up “at”","The sign says 8 pm. After “the cafe closes at”, ID "+trace.ids[index]+" works like a menu number. It picks the row of numbers for “at”."],
@@ -236,6 +252,8 @@
   function train(svg,{history,batch}) {
     const best = history.reduce((a,b) => a.val_loss < b.val_loss ? a : b)
     const snapshots = history.filter((row,i) => i && (i===1 || row===best || i===history.length-1))
+    const readings = (row,prior) => ({step:row.step,loss:row.train_loss,validationLoss:row.val_loss,
+      priorLoss:prior?.train_loss,priorValidationLoss:prior?.val_loss})
     const max = Math.max(...history.flatMap(row => [row.train_loss,row.val_loss]))
     const points = [[49,29],[146,29],[146,115],[49,115]]
     line(svg,"M82 29H121M146 47V97M112 115H79M49 97V47")
@@ -259,11 +277,11 @@
     })
     return {
       cues:[
-        cue("brew","Try the current recipe"),
-        cue("score","Taste and check for errors"),
-        cue("score","Trace what changed the taste"),
-        cue("adjust","Turn the dials"),
-        ...snapshots.map(row=>cue("score","Check the new recipe",{kind:"replay",step:row.step,loss:row.train_loss}))
+        cue("brew","Try the current recipe",readings(history[0])),
+        cue("score","Taste and check for errors",readings(history[0])),
+        cue("score","Trace what changed the taste",readings(history[0])),
+        cue("adjust","Turn the dials",readings(history[0])),
+        ...snapshots.map((row,i)=>cue("score","Check the new recipe",{kind:"replay",...readings(row,snapshots[i-1] || history[0])}))
       ],
       frames:[
         ["Predict from a batch","Start with random dial settings. Practice the next token at many spots on each of "+batch+" cards. The bars show average penalties for the full piles."],
@@ -298,7 +316,7 @@
       const expected = target[i], actual = steps[i]?.token
       const match = expected === actual
       cues.push(cue(match?"match":"error",match?"This item matches":"This item differs",
-        {kind:"replay",words:[expected || "—",actual || "—"]}))
+        {kind:"replay",words:[expected || "—",actual || "—"],index:i+1,token:actual,top:steps[i]?.top}))
       const x = 160+106*i
       const card = group(strip)
       box(card,x-50,22,100,34,"sky")

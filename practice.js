@@ -46,6 +46,7 @@
     </style>
     <p class="pr-tag">Scene 1 · Training</p>
     <h2>Teach a model one update at a time</h2>
+    <p id="practice-replaced" class="pr-note" hidden>A newer practice run has replaced this example. The timeline keeps the original readings. Choose Live to see the latest run.</p>
     <div class="pr-box">
       <div class="pr-split">
         <div class="stack">
@@ -157,9 +158,12 @@
     </div>`;
 
   const position = field("position");
+  let run = 0, held;
   function beat(scene,phase,cafeTitle,labTitle,extra={}) {
-    root.cafeEvent = {kind:first ? "replay" : "guide", action:"practice",group:"Training",scene,phase,cafeTitle,labTitle,...extra};
-    if (!root.hidden) root.showCafe?.();
+    const {scrub,...readings} = extra;
+    const diagram = {type:"practice",run,position:position.valueAsNumber,phase:phaseSeek.valueAsNumber-1,step:step.valueAsNumber};
+    root.cafeEvent = {kind:first ? "replay" : "guide", action:"practice",group:"Training",scene,phase,cafeTitle,labTitle,diagram,...readings};
+    if (!root.hidden) root.showCafe?.(scrub);
   }
   function sequence({tokens, ids}) {
     const chips = tokens.map(token => {
@@ -181,7 +185,8 @@
       position.setAttribute("aria-valuetext", tokens.slice(0, i + 1).join(" ") + ". " + pair);
       if (event) {
         stopMotion();
-        beat("cut","mask","Cover the rest of the slip","Predict after “"+tokens[i]+"”",{words:tokens.slice(Math.max(0,i-2),i+1)});
+        beat("cut","mask","Cover the rest of the slip","Predict after “"+tokens[i]+"”",
+          {scrub:true,index:i+1,total:tokens.length,target:tokens[i+1],words:tokens.slice(Math.max(0,i-2),i+1),ids:ids?.slice(Math.max(0,i-2),i+1)});
       }
     };
     position.oninput();
@@ -251,7 +256,7 @@
     motions.forEach(item => paused ? item.pause() : item.cancel());
     field("guide").textContent = paused ? "Resume phases" : phase === 3 ? "Replay slowly" : "Play slowly";
   }
-  function showPhase(index,announce=true) {
+  function showPhase(index,announce=true,scrub=false) {
     phase = index;
     const f = first;
     const target = f ? "“" + f.target_token + "”" : "the target token";
@@ -282,8 +287,10 @@
         ["score","measure","Taste and check the order",f ? "Token penalty · "+f.penalty.toFixed(3) : "Measure the token penalty"],
         ["adjust","adjust","Turn the dials",f ? "Weight · " + expressions[phase] : "Update the weights"]
       ][phase];
-      beat(...cue,{words:f ? [f.input_token] : [],target:f?.target_token,probability:f?.probability,
-        weightBefore:f?.weight_before,weightAfter:f?.weight_after,penalty:f?.penalty});
+      if (f) frame(phase === 3 ? 1 : 0,false);
+      beat(...cue,{scrub,count:64,words:f ? [f.input_token] : [],target:f?.target_token,
+        probability:phase >= 1 ? f?.probability : undefined,penalty:phase >= 2 ? f?.penalty : undefined,
+        weightBefore:phase === 3 ? f?.weight_before : undefined,weightAfter:phase === 3 ? f?.weight_after : undefined});
     }
     drawPhase();
     if (!tour) stopTour();
@@ -302,7 +309,7 @@
       showPhase(phase === 3 ? 0 : phase);
     }
   }
-  function selectPhase(index) { stopMotion(); showPhase(index); }
+  function selectPhase(index) { stopMotion(); showPhase(index,true,true); }
   phaseSeek.oninput = () => selectPhase(phaseSeek.valueAsNumber - 1);
   phases.forEach((button, i) => { button.onclick = () => selectPhase(i); });
   field("phase-back").onclick = () => selectPhase(phase - 1);
@@ -314,7 +321,7 @@
     } else startTour();
   };
   showPhase(0);
-  function frame(i,announce=true) {
+  function frame(i,announce=true,scrub=false) {
     const row = rows[i];
     const end = rows.length - 1;
     step.value = i;
@@ -324,8 +331,6 @@
     const training = row.train_loss.toFixed(3);
     const validation = row.val_loss.toFixed(3);
     const chance = (100 * row.p).toFixed(2) + "%";
-    if (announce) beat(i ? "adjust" : "score","history",i ? "Check the new settings" : "Taste before practice",
-      "Chance of “8” · "+chance,{action:"training",group:"Training",step:row.step,loss:row.train_loss,priorLoss:rows[i-1]?.train_loss});
     field("training").textContent = training;
     field("validation").textContent = validation;
     field("probability").textContent = chance;
@@ -338,6 +343,10 @@
     field("tcurve").setAttribute("d", path("train_loss"));
     field("vcurve").setAttribute("d", path("val_loss"));
     field("marker").setAttribute("d", "M" + x(i) + " 0v160");
+    if (announce) beat(i ? "adjust" : "score","history",i ? "Check the new settings" : "Taste before practice",
+      "Chance of “8” · "+chance,{scrub,action:"training",group:"Training",step:row.step,loss:row.train_loss,
+        priorLoss:rows[i-1]?.train_loss,validationLoss:row.val_loss,priorValidationLoss:rows[i-1]?.val_loss,
+        target:"8",probability:row.p,priorProbability:rows[i-1]?.p});
     if (i === end) pause();
   }
   function pause() {
@@ -355,10 +364,30 @@
     }, Math.min(650, 6500 / (rows.length - 1)));
   }
   play.onclick = () => timer ? pause() : start();
-  step.oninput = () => { stopMotion(); frame(step.valueAsNumber); };
-  field("rewind").onclick = () => { stopMotion(); frame(step.valueAsNumber - 1); };
-  field("forward").onclick = () => { stopMotion(); frame(step.valueAsNumber + 1); };
+  step.oninput = () => { stopMotion(); frame(step.valueAsNumber,true,true); };
+  field("rewind").onclick = () => { stopMotion(); frame(step.valueAsNumber - 1,true,true); };
+  field("forward").onclick = () => { stopMotion(); frame(step.valueAsNumber + 1,true,true); };
   function stopMotion() { paused = false; pause(); stopTour(); }
+  function restore(diagram) {
+    const replaced = diagram.run !== run;
+    root.querySelector(".pr-box").hidden = replaced;
+    field("replaced").hidden = !replaced;
+    if (replaced) return;
+    position.value = diagram.position;
+    position.oninput();
+    showPhase(diagram.phase,false);
+    if (rows) frame(diagram.step,false);
+  }
+  window.addEventListener("workshop-selection",({detail:{frame,mode}}) => {
+    const wasHeld = held;
+    held = mode !== "live" && frame.diagram?.type === "practice" ? frame.diagram : null;
+    for (const button of [play,field("guide")]) {
+      button.disabled = mode !== "live";
+      button.title = button.disabled ? "Choose Live to play this animation" : "";
+    }
+    if (mode !== "live") stopMotion();
+    if (held || wasHeld) restore(held || root.cafeEvent.diagram);
+  });
   motion.addEventListener("change", stopMotion);
   new MutationObserver(() => { if (root.hidden) stopMotion(); }).observe(root, {attributes:true, attributeFilter:["hidden"]});
 
@@ -384,6 +413,7 @@
         field("state").textContent = data.error;
         return;
       }
+      run++;
       rows = data.history;
       stopTour();
       paused = false;
@@ -401,9 +431,10 @@
       field("generated").textContent = data.generated || "(The model immediately stopped.)";
       field("replay").hidden = false;
       field("state").textContent = "Training complete. Replay uses the recorded measurements. No weights were saved.";
-      const auto = !motion.matches && !root.hidden;
+      const auto = !motion.matches && !root.hidden && !held;
       frame(end,!auto);
       if (auto) startTour();
+      if (held) restore(held);
     } catch {
       beat("error","error","Pause the order","Could not load the run",{kind:"guide"});
       field("state").textContent = "Could not load the run. Open the studio from the local server and try again.";

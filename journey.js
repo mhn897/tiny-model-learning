@@ -192,7 +192,7 @@
     return t => frames.forEach(draw => draw(t))
   }
 
-  window.showJourney = (container,data,{page,focus=false}={}) => {
+  window.showJourney = (container,data,{page,focus=false,reply,paused=false,position}={}) => {
     const {steps,tokens,vectors,ids} = data
     const root = document.createElement('section')
     root.className = 'jny'
@@ -206,7 +206,7 @@
     const peak = vectors.reduce((max,v) => Math.max(max,...v.map(Math.abs)),.00001)
     const duration = 3500
     const controls = new AbortController()
-    let index=0, progress=motion.matches ? 1 : 0, playing=!motion.matches
+    let index=0, progress=motion.matches || paused ? 1 : 0, playing=!motion.matches && !paused
     let frame, last, draw, inputs, layer=0, head=0, stage=-1
     let sync=focus, follow=false
     get('tag').textContent = data.step===0 ? 'Before training' : 'After '+data.step+' update'+(data.step===1?'':'s')
@@ -222,7 +222,7 @@
       parent.append(node)
     }
     function paint() {
-      const t = motion.matches ? 1 : progress
+      const t = motion.matches && !paused ? 1 : progress
       draw(t)
       const arrive = ramp(t,.75,.89)
       get('new').style.opacity = arrive
@@ -235,6 +235,7 @@
         if (sync) {
           const {token,top} = steps[index]
           window.workshopBeat?.({page,kind:'replay',action:'chat',source:'journey',follow,group:'Choice '+(index+1)+' / '+steps.length,
+            diagram:{reply,choice:index,stage,layer,head},scrub:!follow,
             phase:['tokens','attention','token'][stage],scene:['encode','brew','serve'][stage],
             step:data.step,index:index+1,token,top,words:inputs.map(item=>item.name),ids:inputs.map(item=>item.id),
             score:stage === 1 ? inputs[0]?.p : undefined,
@@ -297,7 +298,7 @@
         index++
         show()
       }
-      frame=requestAnimationFrame(tick)
+      if (playing) frame=requestAnimationFrame(tick)
     }
     function selectStage() {
       sync=true
@@ -305,6 +306,7 @@
       stage=-1
     }
     function jump(i,run=false) {
+      run &&= !paused
       selectStage()
       index=i
       progress=run ? 0 : 1
@@ -333,19 +335,39 @@
       }
     })
     listen(motion,'change',()=>{
+      if (paused) return
       progress=1
       paint()
       playback(false)
     })
-    show()
-    playback(playing)
+    function project(point,hold) {
+      playback(false)
+      paused=hold
+      toggle.disabled=get('again').disabled=paused
+      sync=false
+      if (!point) return
+      index=point.choice
+      layer=get('layer').selectedIndex=point.layer
+      head=get('head').selectedIndex=point.head
+      progress=[.16,.45,1][point.stage]
+      show()
+    }
+    if (position) project(position,paused)
+    else {
+      toggle.disabled=get('again').disabled=paused
+      show()
+      playback(playing)
+    }
     const observer = new ResizeObserver(resize)
     observer.observe(svg.parentElement)
-    return () => {
+    const dispose = () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
       controls.abort()
       root.remove()
     }
+    dispose.project=project
+    dispose.point=()=>({reply,choice:index,stage,layer,head})
+    return dispose
   }
 })()

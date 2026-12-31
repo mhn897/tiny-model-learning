@@ -79,6 +79,7 @@
       <button type="button" class="vx-scan primary">Search vectors</button>
     </div>
     <p class="vx-message" role="status"></p>
+    <p class="vx-history small" hidden></p>
     <div class="vx-grid">
       <figure>
         <svg class="vx-map" viewBox="0 0 480 332" role="img" aria-label="Similarity to the selected query"></svg>
@@ -150,6 +151,7 @@
     const seek=get('seek')
     const reduce=matchMedia('(prefers-reduced-motion: reduce)')
     let state, real=false, mode=0, pool=illustration, timer, pending, selected
+    let revision=0, position, visible=[]
     const write=(key,text)=>{get(key).textContent=text}
 
     function draw(label,results,scanning) {
@@ -191,15 +193,15 @@
       const arrows=get('angle')
       strips.replaceChildren()
       arrows.replaceChildren()
-      for (const [i,button] of Array.from(rank.children).entries()) button.setAttribute('aria-pressed',pending.results[i]===item)
+      for (const [i,button] of Array.from(rank.children).entries()) button.setAttribute('aria-pressed',visible[i]===item)
       get('read').hidden=!item
-      use.hidden=!mode || !real || !item || pending.results.length<pending.queue.length
+      use.hidden=!mode || !real || !item || visible.length<pending.queue.length
       use.disabled=state.busy || state.offline
       if (!item) return
-      const index=pending.results.indexOf(item)
+      const index=visible.indexOf(item)
       get('scrub').hidden=false
-      seek.max=pending.results.length
-      seek.disabled=pending.results.length<2
+      seek.max=visible.length
+      seek.disabled=visible.length<2
       seek.value=index+1
       const label='Rank '+seek.value+' of '+seek.max
       write('position',label)
@@ -227,27 +229,34 @@
         const table=tableFor(alt)
         const a=mode?averaged(words(pending.label),table):table.get(pending.label)
         const b=mode?averaged(words(item.name),table):table.get(item.name)
-        if (a && b && norm(a) && norm(b)) insight=direction+'. This pair at step '+(when.value==='now'?0:state.step)+' scored '+similarity(a,b).toFixed(3)+'.'
+        if (a && b && norm(a) && norm(b)) {
+          const other = similarity(a,b)
+          if (when.value==='now') item.priorScore = other
+          insight=direction+'. This pair at step '+(when.value==='now'?0:state.step)+' scored '+other.toFixed(3)+'.'
+        }
       }
       write('insight',insight)
     }
 
-    function beat(item,scanning=false,follow=false) {
-      const index=scanning ? pending.results.length : pending.results.indexOf(item)+1
+    function beat(item,scanning=false,follow=false,scrub=false,results=visible) {
+      const index=scanning ? results.length : results.indexOf(item)+1
       const total=pending.queue.length
       window.workshopBeat?.({page:4,kind:real?'live':'guide',source:'explore-scan',follow,
+        diagram:{search:revision,candidate:item.index,checked:results.length},scrub,priorScore:item.priorScore,
         action:'explore',phase:scanning?'compare':'pick',scene:scanning?'search':'match',
         score:item.score,index,total,words:[pending.label,item.name],
         cafeTitle:scanning?'Compare recipes':'Inspect a recipe',
         labTitle:scanning?'Checked '+index+' of '+total+' · best so far':'Compare directions'})
     }
-    function render(follow) {
-      const {results,label,queue}=pending
+    function render(follow,projecting=false) {
+      const {label,queue}=pending
+      const point=position?.search===revision ? position : null
+      const results=point ? pending.results.filter(item=>item.index<point.checked) : pending.results
+      visible=results
       const scanning=results.length<queue.length
       results.sort((a,b)=>b.score-a.score || a.index-b.index)
       write('count',results.length+' / '+queue.length+' checked')
-      draw(label,results,scanning)
-      if (pending.interactive && !pending.inspected && !state.busy) beat(results[0],scanning,follow)
+      draw(label,results,scanning && !point)
       rank.replaceChildren()
       results.slice(0,mode?6:4).forEach(({name,score},i)=>{
         const button=document.createElement('button')
@@ -264,10 +273,9 @@
         button.title=name
         rank.append(button)
       })
-      showMatch(pending.inspected || results[0])
-      if (scanning) return
-      timer=null
-      scan.textContent='Search vectors'
+      showMatch(point ? results.find(item=>item.index===point.candidate) : pending.inspected || results[0])
+      if (!projecting && pending.interactive && !pending.inspected && !state.busy) beat(results[0],scanning,follow)
+      if (scanning) return write('tip','')
       const tie=results.length>1 && Math.abs(results[0].score-results[1].score)<1e-10
       const advice=mode?'Select a note and inspect it before using it. Similarity alone cannot verify a fact.':
         !real?'These directions are invented. Build a random model in Examples to see your own numbers.':
@@ -275,9 +283,21 @@
         'Compare step 0 with the current step. Practice can improve the next guess while the nearest words still look odd.'
       write('tip',(tie?'The top scores tie. Order alone cannot break the tie. ':'')+advice)
     }
+    function project(frame) {
+      if (!position && !frame?.diagram?.search) return
+      position=frame?.diagram?.search ? frame.diagram : null
+      const missing=position && (!pending || position.search!==revision)
+      get('history').hidden=!missing
+      if (missing) write('history','That search has been replaced. The timeline keeps its score. Select Live to see the current map.')
+      get('grid').hidden=!!missing
+      get('tip').hidden=!!missing
+      if (pending && !missing) render(false,true)
+    }
     function clear() {
       clearTimeout(timer)
       timer=pending=selected=null
+      visible=[]
+      if (position) project({diagram:position})
       scan.textContent='Search vectors'
       rank.replaceChildren()
       get('scrub').hidden=true
@@ -298,7 +318,15 @@
         const item=queue[index]
         results.push({...item,index,score:similarity(vector,item.vector)})
       }
-      render(follow)
+      if (end===queue.length) {
+        timer=null
+        scan.textContent='Search vectors'
+      }
+      if (position?.search!==revision) render(follow)
+      else if (!pending.inspected && !state.busy) {
+        results.sort((a,b)=>b.score-a.score || a.index-b.index)
+        beat(results[0],end<queue.length,follow,false,results)
+      }
       if (end<queue.length) timer=setTimeout(()=>advance(),Math.min(400,1600/Math.min(queue.length,12)))
     }
     const tableFor=rows=>new Map(state.vocab.slice(5).map((term,i)=>[term,rows[i+5]]))
@@ -328,28 +356,30 @@
         for (const [name,row] of pool) if (name!==label && norm(row)) queue.push({name,vector:row})
       }
       if (!queue.length) return fail('No candidates to compare. Try another known word or add more variety in Examples.')
+      revision++
       pending={label,vector,queue,results:[],interactive:animate}
       scan.textContent='Finish now'
       advance(!animate||reduce.matches)
     }
     function choose(index) {
       if (timer || !pending) return
-      const match=pending.results[index]
+      const match=visible[index]
       if (!match) return
       if (!mode && index>=rank.children.length) {
         word.value=match.name
         search()
       } else {
+        pending.inspected=match
         showMatch(match)
-        beat(match)
+        beat(match,false,false,true)
       }
     }
     seek.oninput=()=>{
-      const match=pending?.results[seek.valueAsNumber-1]
+      const match=visible[seek.valueAsNumber-1]
       if (!match) return
       pending.inspected=match
       showMatch(match)
-      beat(match)
+      beat(match,false,false,true)
     }
     map.onclick=e=>{
       const point=e.target.closest('[data-index]')
@@ -413,6 +443,6 @@
       update({step:0,rows:[],initial:[],vocab:[],busy:false,offline:false})
     }
     reset()
-    return {update,reset}
+    return {update,reset,project}
   }
 })()

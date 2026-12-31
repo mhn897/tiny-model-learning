@@ -121,6 +121,7 @@
             </div>
           </div>
           <p class="small">One card ends with “Closes at” and the next starts with “5 pm”. Repeat the last few pieces to keep the time with its label. This is <strong>overlap</strong>. Here, a token is a word or punctuation mark. Changing files or settings selects the first 32 chunks again.</p>
+          <p class="small" id="docHistory" hidden>These chunks have changed. The timeline keeps the earlier reading. Select Live to return to the current text.</p>
           <div class="dc-grid" id="docBreaks">
             <div class="stack dc-inspect">
               <div class="row"><span class="tag">Original text</span><small id="docLocation"></small></div>
@@ -189,8 +190,9 @@
     const pageSize = 8
     let state = {vocab:[]}, working = false, docs = [], chunks = [], rows = []
     let size = value('Size'), overlap = value('Overlap'), selected = new Set(), first = 0, focused, draft
+    let dataset = 0, nextDataset = 0, liveChunk, position, livePanel, panel
     const blocked = () => working || state.busy
-    const vectors = window.mountDocumentSearch?.({get,chatHost,ask,feedback,signal,slow,cite,choose,search,resetSearch})
+    const vectors = window.mountDocumentSearch?.({get,chatHost,ask,feedback,signal,slow,cite,choose,search,resetSearch,dataset:() => dataset})
     const subtitle = (key,text) => { get(key).querySelector('small').textContent = text }
     function stats() {
       subtitle('Read', docs.length + ' / 6')
@@ -198,8 +200,12 @@
       subtitle('Chunk', chunks.length ? chunks.length + ' cut' : 'Split')
       subtitle('Use', 'Find or teach')
     }
-    function active(key,phase,count,binary) {
+    function highlightPanel(key) {
       for (const box of host.querySelectorAll('.dc-step')) box.classList.toggle('dc-active',box === get(key))
+    }
+    function active(key,phase,count,binary) {
+      livePanel = key
+      highlightPanel(panel || livePanel)
       if (phase) signal({action:'document',phase,count,binary})
     }
     function controls() {
@@ -226,13 +232,25 @@
       get('Evidence').hidden = true
       get('Chat').disabled = true
     }
-    function cut(chunk) {
+    function cut(chunk,revision,scrub = false) {
       window.workshopBeat?.({page:5,kind:'live',action:'document',phase:'chunk',scene:'cut',
+        diagram:{dataset:revision,chunk:chunk.id},scrub,
         index:chunk.id,count:chunk.count,words:core.tokens(chunk.text),
         labTitle:'Chunk #' + chunk.id + ' · ' + chunk.overlap + ' repeated pieces'})
     }
     function source(chunk) {
+      liveChunk = chunk.id
+      highlightSource()
+    }
+    function highlightSource() {
+      const missing = position && position.dataset !== dataset
+      get('History').hidden = !missing
+      get('Breaks').hidden = !!missing || !chunks.length
+      const chunk = chunks[(position?.chunk || liveChunk)-1]
+      if (missing || !chunk) return
       focused = chunk.id
+      const start = Math.floor((focused-1)/pageSize)*pageSize
+      if (first !== start) displayChunks(start)
       const page = docs.find(d => d.name === chunk.name).pages[chunk.page - 1]
       const box = get('Source')
       const marked = make('mark',chunk.text.slice(chunk.overlapChars))
@@ -280,7 +298,7 @@
         btn.setAttribute('aria-pressed',chunk.id === focused)
         btn.onclick = () => {
           source(chunk)
-          cut(chunk)
+          cut(chunk,dataset,true)
         }
         const label = make('label','Pick')
         const checkbox = make('input','')
@@ -306,8 +324,6 @@
     }
     function choose(hit, query, manual = true) {
       const chunk = hit.chunk
-      const page = Math.floor((chunk.id - 1)/pageSize) * pageSize
-      if (first !== page) displayChunks(page)
       source(chunk)
       if (hit.vector) vectors?.focus(chunk.id)
       const passage = (hit.vector ? window.DocumentVectors.passage(hit,query) : core.passage(chunk,query)).replace(/[\r\n]/g,' ')
@@ -318,6 +334,7 @@
       get('Draft').replaceChildren(make('span',passage),' ',query)
       controls()
       if (manual) window.workshopBeat?.({page:5,kind:'live',action:'document',phase:'pick',scene:'match',
+        diagram:hit.vector ? vectors.point(hit) : {dataset,chunk:chunk.id},scrub:true,
         mode:hit.vector ? get('Mode').value : 'keyword',index:chunk.id,score:hit.score,words:hit.terms,
         cafeTitle:'Check the chosen card',labTitle:'Inspect chunk #' + chunk.id})
     }
@@ -372,6 +389,7 @@
     function clear() {
       if (blocked()) return
       docs = []
+      dataset = ++nextDataset
       chunks = []
       vectors?.replace(chunks)
       focused = undefined
@@ -411,6 +429,7 @@
           await pause(240)
         }
         const width = value('Size'), repeat = value('Overlap')
+        const revision = ++nextDataset
         active('Chunk','chunk',next.length)
         for (const chunk of core.iterate(next,width,repeat)) {
           collected.push(chunk)
@@ -418,11 +437,12 @@
             subtitle('Chunk',chunk.id + ' cut')
             write('Status','Cutting chunk #' + chunk.id + ' · ' + chunk.count + ' tokens')
             write('Live',clip(chunk.text,160))
-            cut(chunk)
+            cut(chunk,revision)
             await pause(chunk.id <= 5 ? 185 : 0)
           }
         }
         docs = next
+        dataset = revision
         chunks = collected
         size = width
         overlap = repeat
@@ -504,7 +524,15 @@
       if (working && vectors) throw new Error('Your documents are changing. Check the new search results before sending.')
       await vectors?.beforeSend()
     }
-    return {beforeSend,sent:vectors?.sent,update(next) {
+    function project(frame) {
+      const held = position
+      position = frame?.diagram?.dataset ? frame.diagram : null
+      panel = frame?.action === 'document' ? ({read:'Read',text:'Text',chunk:'Chunk'}[frame.phase] || 'Use') : null
+      highlightPanel(panel || livePanel)
+      if (held || position) highlightSource()
+      vectors?.project(position)
+    }
+    return {beforeSend,sent:vectors?.sent,project,update(next) {
       state = next
       controls()
       vectors?.update(next)

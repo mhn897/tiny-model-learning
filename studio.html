@@ -307,14 +307,24 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
   const times = [0,8500,10000,13000,11000]
   const scene = () => id(scenes[view])
   const paint = window.mountCafeSync?.(id("studioCafe"))
-  const beat = (scene,cafeTitle,labTitle,extra={}) => paint?.({
-    kind:"replay",action:scenes[view],phase:scenes[view],group:titles[view],scene,cafeTitle,labTitle,...extra
+  const recordings = new Map()
+  let held, restoring = false, emitting = false, serial = 0, run, animationId = 0
+  function emit(event) {
+    if (restoring) return
+    emitting = true
+    try { paint?.(event) } finally { emitting = false }
+  }
+  const beat = (scene,cafeTitle,labTitle,extra={}) => emit({
+    kind:"replay",action:scenes[view],phase:scenes[view],group:titles[view],scene,cafeTitle,labTitle,...extra,
+    diagram:{type:"studio",view,hour:Number(id("hour").value),checkpoint:id("checkpoint").selectedIndex,run,token,
+      coordinate:id("coordinate").valueAsNumber,layer:id("layer").selectedIndex,head:id("head").selectedIndex,
+      row:id("query").selectedIndex,step:id("step").valueAsNumber}
   })
-  id("practice").showCafe = () => {
-    if (!view && id("practice").cafeEvent) paint?.(id("practice").cafeEvent)
+  id("practice").showCafe = (scrub=false) => {
+    if (!view && id("practice").cafeEvent) emit({...id("practice").cafeEvent,scrub})
   }
   function motion(target,frames,delay=0,duration=480) {
-    if (!reduced.matches) return target.animate(frames,{duration,delay,easing:"cubic-bezier(.2,.7,.3,1)",fill:"backwards"})
+    if (!reduced.matches && !held && !restoring) return target.animate(frames,{duration,delay,easing:"cubic-bezier(.2,.7,.3,1)",fill:"backwards"})
   }
   const reveal = (el,delay) => motion(el,[{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],delay)
   function words(el,text,gap,delay) {
@@ -339,12 +349,14 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     const prompt = best.body.toLowerCase().replace("."," .")+" "+query
     return {bulletin,chunks,best,hour,prompt}
   }
-  function chunks(data) {
+  function chunks(data,scrub=false,part="match") {
     const original=id("bulletin")
     const {signal}=request
+    const animation = ++animationId
     const cards = {kind:"guide",mode:"keyword",words:[...data.best.matches]}
-    const matched = () => beat("match","Pick the closing notice","Use the "+data.hour+" pm passage",cards)
-    if (!reduced.matches) beat("cut","Separate the notices","Split at blank lines",{kind:"guide",words:data.chunks.map(c=>c.title)})
+    const matched = (scrub=false) => beat("match","Pick the closing notice","Use the "+data.hour+" pm passage",
+      {...cards,scrub,count:data.best.matches.size,total:2})
+    if (!reduced.matches && !held) beat("cut","Separate the notices","Split at blank lines",{scrub,kind:"guide",words:data.chunks.map(c=>c.title)})
     original.parentElement.open=true
     original.replaceChildren()
     data.bulletin.split("\n\n").forEach((section,i)=>{
@@ -356,8 +368,10 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       original.append(node("p",section))
     })
     id("chunks").replaceChildren()
+    id("chunks").style.visibility = part === "cut" ? "hidden" : ""
+    id("prompt").parentElement.style.visibility = part === "match" ? "" : "hidden"
     data.chunks.forEach((chunk,i) => {
-      const el = node("div",undefined,"paper"+(chunk === data.best ? " winner" : ""))
+      const el = node("div",undefined,"paper"+(part === "match" && chunk === data.best ? " winner" : ""))
       const title = node("div",undefined,"heading")
       for (const word of chunk.title.split(" ")) {
         const match = chunk.matches.has(word.toLowerCase())
@@ -367,24 +381,25 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       }
       const count = chunk.matches.size
       const score = node("div",count+" / 2 hits"+(chunk === data.best ? " · selected" : ""),"score")
+      score.style.visibility = part === "match" ? "" : "hidden"
       el.append(node("div","Passage 0"+(i+1),"tag"),title,node("div",chunk.body),score)
       id("chunks").append(el)
       const distance = (1-i)*85
       const arrive=motion(el,[{opacity:0,transform:"translate("+distance+"%,-35px) scale(.86)"},{opacity:1,transform:"none"}],950+80*i,700)
       const revealScore=reveal(score,2350+100*i)
       if (chunk===data.best && arrive) {
-        arrive.onfinish=()=>{if (!signal.aborted) beat("search","Scan the headings","Count matching words",cards)}
-        revealScore.onfinish=()=>{if (!signal.aborted) matched()}
+        arrive.onfinish=()=>{if (!signal.aborted && animation === animationId) beat("search","Scan the headings","Count matching words",cards)}
+        revealScore.onfinish=()=>{if (!signal.aborted && animation === animationId) matched()}
       }
     })
-    if (reduced.matches) matched()
+    if (reduced.matches || held) matched(scrub)
     words(id("prompt"),data.prompt,75,2850)
   }
   function choices(select,labels,which) {
     select.replaceChildren(...labels.map((label,i) => new Option(label,i)))
     select.selectedIndex = which
   }
-  function pieces() {
+  function pieces(scrub=false) {
     id("pieces").replaceChildren()
     trace.tokens.forEach((piece,i) => {
       const el = node("button",piece,"word"+(i>=trace.tokens.length-4 ? " fixed" : ""))
@@ -394,9 +409,9 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       id("pieces").append(el)
       reveal(el,50*i)
     })
-    vectors(950)
+    vectors(950,scrub)
   }
-  function vectors(delay=0) {
+  function vectors(delay=0,scrub=true) {
     const first = trace.embeddings[token], second = trace.positions[token]
     const rows = [first,second,first.map((v,i)=>v+second[i])]
     const limit = Math.max(...rows.flat().map(Math.abs)) || 1
@@ -415,13 +430,13 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       })
       id("codes").append(node("span",["Embedding","+ Position","= Input"][i],"small"),strip)
     })
-    coordinate()
+    coordinate(scrub)
   }
-  function coordinate() {
+  function coordinate(scrub=true) {
     const i = id("coordinate").valueAsNumber-1
     const a = trace.embeddings[token][i], b = trace.positions[token][i]
     beat("encode","Look up the menu code",trace.tokens[token]+" · ID "+trace.ids[token]+" · value "+(i+1),
-      {words:[trace.tokens[token]],ids:[trace.ids[token]],token:trace.tokens[token],component:a,offset:b})
+      {scrub,words:[trace.tokens[token]],ids:[trace.ids[token]],token:trace.tokens[token],component:a,offset:b})
     write("dimension",i+1+" / 64")
     write("values",a.toFixed(5)+" + ("+b.toFixed(5)+") ≈ "+(a+b).toFixed(5))
     for (const strip of id("codes").querySelectorAll(".strip64")) {
@@ -429,7 +444,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       strip.children[i].style.boxShadow="0 0 0 2px var(--ink)"
     }
   }
-  function heatmap(sweep=false) {
+  function heatmap(sweep=false,scrub=!sweep) {
     const m = trace.attention[id("layer").selectedIndex][id("head").selectedIndex]
     const q = id("query").selectedIndex, row = m[q]
     id("rowSeek").max=m.length
@@ -461,7 +476,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     drawing.replaceChildren()
     const edges = sorted.slice(0,3)
     beat("search","Check earlier clues",trace.tokens[q]+" gives "+pct(edges[0].p)+" to "+trace.tokens[edges[0].i],
-      {words:edges.map(({i})=>trace.tokens[i]),score:edges[0].p})
+      {scrub,words:edges.map(({i})=>trace.tokens[i]),score:edges[0].p})
     edges.forEach(({p,i},j) => {
       const y=86+(j-(edges.length-1)/2)*54
       svg(drawing,"text",{x:12,y:y-4},(i+1)+" "+trace.tokens[i])
@@ -478,12 +493,12 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       id("allWeights").append(tr)
     })
   }
-  function prediction() {
+  function prediction(scrub=false) {
     const n=id("step").valueAsNumber
     const point=generated.steps[n-1]
     beat("serve",point.token==="<eos>"?"Finish the order":"Hand over the next item",
       point.token==="<eos>"?"The model chose to stop":"Next token · "+point.token,
-      {action:"chat",step:n,token:point.token,top:point.top})
+      {scrub,action:"chat",step:n,token:point.token,top:point.top})
     write("stepN",n+" / "+generated.steps.length)
     write("response",generated.steps.slice(0,n).map(s=>s.token).filter(t=>t!=="<eos>").join(" ") || "(Empty reply)")
     write("choices","Chose "+point.token+" · Top three — "+point.top.map(t=>t.token+" "+pct(t.p)).join(", "))
@@ -495,18 +510,18 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     replyTimer=null
     if (id("step").value!==id("step").max) write("replyControl","Resume reply")
   }
-  function playReply() {
+  function playReply(scrub=false) {
     const step=id("step")
     stopReply()
-    prediction()
-    if (step.value===step.max) return
+    prediction(scrub)
+    if (held || step.value===step.max) return
     write("replyControl","Pause reply")
     replyTimer=setTimeout(()=>{
       step.stepUp()
       playReply()
     },Math.min(660,8100/generated.steps.length))
   }
-  function answer() {
+  function answer(scrub=false,selectedStep) {
     const hour=id("hour").value
     id("likely").replaceChildren()
     trace.top.forEach(({token,p},i) => {
@@ -521,8 +536,9 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     const matches = trace.generated==="the cafe closes at "+hour+" pm ."
     write("agreement",matches ? "The full reply matches the expected wording and hour." : "This reply differs from the expected “the cafe closes at "+hour+" pm .”")
     id("step").max=generated.steps.length
-    id("step").value=reduced.matches ? generated.steps.length : 1
-    playReply()
+    id("step").value=selectedStep ?? (reduced.matches ? generated.steps.length : 1)
+    if (restoring) prediction()
+    else playReply(scrub)
   }
   async function call(route,body,signal) {
     const cfg={credentials:"omit",mode:"same-origin",cache:"no-store",redirect:"error",signal}
@@ -573,12 +589,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     write("position",label)
     seek.setAttribute("aria-valuetext",label)
   }
-  async function render(i) {
-    clearTimeout(seekTimer)
-    request?.abort()
-    stopReply()
-    const controller = request = new AbortController()
-    const signal = controller.signal
+  function selectScene(i) {
     view=i
     start=null
     cancelAnimationFrame(frame)
@@ -598,49 +609,125 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     write("continue",i===lastScene?"↻ Start again":"Next · "+titles[i+1]+" →")
     id("status").hidden=true
     updateLinks()
+  }
+  function selectRun(record) {
+    run=record.run
+    key=record.key
+    trace=record.trace
+    generated=record.generated
+    choices(id("layer"),trace.attention.map((_,j)=>j+1),trace.attention.length-1)
+    choices(id("head"),trace.attention[0].map((_,j)=>j+1),2)
+    choices(id("query"),trace.tokens.map((s,j)=>(j+1)+" · "+s),trace.tokens.length-1)
+  }
+  function restore(selected) {
+    const d = selected.diagram
+    if (d?.type !== "studio" && d?.type !== "practice") return
+    restoring = true
+    try {
+      selectScene(d.type === "practice" ? 0 : d.view)
+      write("play",view===0 ? "▶ Play text journey" : "▶ Play tour")
+      if (view) {
+        id("hour").value=d.hour
+        id("checkpoint").selectedIndex=d.checkpoint
+        if (selected.action === "request") {
+          id("status").hidden=false
+          write("status",selected.labTitle+" · Recorded request")
+          return
+        }
+        if (view === 1) chunks(retrieve(),false,selected.scene)
+        else {
+          const record = recordings.get(d.run)
+          if (!record || record.key !== retrieve().prompt+id("checkpoint").value || view === 4 && !record.generated) {
+            id("status").hidden=false
+            write("status","This earlier trace has been replaced. Its original readings remain on the timeline. Choose Live to see the latest example.")
+            return
+          }
+          selectRun(record)
+          token=d.token
+          id("coordinate").value=d.coordinate
+          id("layer").selectedIndex=d.layer
+          id("head").selectedIndex=d.head
+          id("query").selectedIndex=d.row
+          if (view === 2) pieces()
+          if (view === 3) heatmap()
+          if (view === 4) answer(false,d.step)
+        }
+      }
+      scene().hidden=false
+    } finally { restoring = false }
+  }
+  window.addEventListener("workshop-selection",({detail:{frame,mode}}) => {
+    const previous = held
+    held = mode === "live" ? null : frame
+    for (const button of [id("play"),id("replyControl")]) {
+      button.disabled = Boolean(held)
+      button.title = held ? "Choose Live to play this animation" : ""
+    }
+    if (held) {
+      animationId++
+      pause()
+      stopReply()
+      for (const animation of scene().getAnimations({subtree:true})) animation.cancel()
+    }
+    if (!emitting && (held || previous)) restore(frame)
+  })
+  async function render(i,scrub=false) {
+    clearTimeout(seekTimer)
+    request?.abort()
+    stopReply()
+    const controller = request = new AbortController()
+    const signal = controller.signal
+    selectScene(i)
     if (i>0) {
       const data=retrieve()
       const stage=id("checkpoint").value
       const identity=data.prompt+stage
-      if (i===1) chunks(data)
+      if (i===1) chunks(data,scrub)
       else {
         if (identity!==key || i===4 && !generated) {
           id("status").hidden=false
-          beat("send","Send the order","Read the selected checkpoint",{kind:"guide",action:"request"})
+          beat("send","Send the order","Read the selected checkpoint",{scrub,kind:"guide",action:"request"})
+          scrub=false
           write("status","Reading the selected checkpoint…")
           try {
-            if (key!==identity) {
+            let record = recordings.get(run)
+            if (!record || record.key!==identity) {
               const t=await call("trace",{hour:data.hour,stage},signal)
               if (signal.aborted) return
               if (t.prompt!==data.prompt) throw new Error("The trace and selected notice disagree.")
-              trace=t
-              generated=null
-              key=identity
-              choices(id("layer"),t.attention.map((_,j)=>j+1),t.attention.length-1)
-              choices(id("head"),t.attention[0].map((_,j)=>j+1),2)
-              choices(id("query"),t.tokens.map((s,j)=>(j+1)+" · "+s),t.tokens.length-1)
+              record={run:++serial,key:identity,trace:t}
             }
-            if (i===4 && !generated) {
-              const result=await call("generate",{stage,prompt:trace.prompt,temperature:0},signal)
+            if (i===4 && !record.generated) {
+              const result=await call("generate",{stage,prompt:record.trace.prompt,temperature:0},signal)
               if (signal.aborted) return
-              generated=result
+              record.generated=result
             }
-            id("status").hidden=true
+            recordings.set(record.run,record)
+            if (recordings.size > 4) recordings.delete(recordings.keys().next().value)
+            selectScene(i)
+            id("hour").value=data.hour
+            id("checkpoint").value=stage
+            selectRun(record)
           } catch (error) {
             if (signal.aborted) return
+            selectScene(i)
+            id("hour").value=data.hour
+            id("checkpoint").value=stage
+            id("status").hidden=false
             pause()
             beat("error","Pause the order","Could not load this example",{kind:"guide",action:"request"})
             write("status",error instanceof TypeError ? "The local service could not be reached. Start it and choose Replay." : error.message+" Try Replay.")
             return
           }
         }
-        if (i===2) pieces()
-        if (i===3) heatmap(true)
-        if (i===4) answer()
+        if (i===2) pieces(scrub)
+        if (i===3) heatmap(true,scrub)
+        if (i===4) answer(scrub)
       }
     }
     scene().hidden=false
-    if (!i) id("practice").showCafe()
+    if (!i) id("practice").showCafe(scrub)
+    if (held && !scrub) return restore(held)
     if (i) reveal(scene(),0)
     if (paused) freeze()
     else if (play) {
@@ -648,10 +735,10 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       frame=requestAnimationFrame(tick)
     }
   }
-  function go(i) {
+  function go(i,scrub=true) {
     pause()
     write("play",i===0 ? "▶ Play text journey" : "▶ Play tour")
-    render(i)
+    render(i,scrub)
   }
   seek.oninput=()=>{
     pause()
@@ -690,13 +777,13 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     if (play) freeze()
     else stopReply()
   })
-  id("coordinate").oninput=coordinate
+  id("coordinate").oninput=()=>coordinate()
   id("rowSeek").oninput=()=>{
     id("query").selectedIndex=id("rowSeek").valueAsNumber-1
     heatmap()
   }
   id("layer").onchange=id("head").onchange=id("query").onchange=()=>heatmap()
-  id("step").oninput=()=>{stopReply(); prediction()}
+  id("step").oninput=()=>{stopReply(); prediction(true)}
   id("replyControl").onclick=()=>{
     if (replyTimer) return stopReply()
     if (id("step").value===id("step").max) id("step").value=1
@@ -732,7 +819,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
   }).finally(()=>{
     id("route").inert=document.querySelector(".transport").inert=false
     id("continue").parentElement.hidden=false
-    go(Math.min(lastScene,Math.max(0,scenes.indexOf(location.hash.slice(1)))))
+    go(Math.min(lastScene,Math.max(0,scenes.indexOf(location.hash.slice(1)))),false)
   })
 })()
 </script>

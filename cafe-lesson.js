@@ -75,7 +75,58 @@
     if (action === 'request' && scene === 'send') return pair('Ask for the selected recipe','Request a saved model’s results','Local request · no weight updates')
   }
 
-  window.compareCafeStep = (event = {}) => {
+  function measurements(event) {
+    const {phase,action,scene,kind,words=[],ids,top,token,score,probability,target,count,total,index,cafeTitle} = event
+    const rows = []
+    const add = (label,value,before,unit='') => {
+      if (Number.isFinite(value)) rows.push({label,value,before,unit})
+    }
+    const tally = (label,value) => add(label,value,undefined,'count')
+    if (event.missingVector || phase === 'error' || action === 'request') return rows
+    if (action === 'sort') {
+      const pile = {'File the practice orders':'Training cards','Save some for a quiz':'Validation cards','Seal the final orders':'Test cards'}
+      if (cafeTitle !== 'Shuffle the order slips') tally(pile[cafeTitle] || 'Cards in this pile',count)
+      tally('All cards',total)
+    } else if (action === 'search') {
+      tally('Matched terms',count)
+      tally('Search terms',total)
+    } else if (phase === 'attention' || action === 'attention') {
+      add('Attention'+(words.length ? ' to '+quote(words[0]) : ''),score,undefined,'%')
+    } else if (Number.isFinite(score)) {
+      add(action === 'explore' ? 'Cosine similarity' : 'Match score',score,event.priorScore)
+    } else if (phase === 'adjust') {
+      add('One weight',event.weightAfter,event.weightBefore,'weight')
+    } else if (phase === 'preview' && action === 'start') {
+      tally('Complete pairs',count)
+    } else if (phase === 'batch' || phase === 'send') {
+      if (action === 'train' || action === 'start' || action === 'practice') tally('Examples',count)
+      if (phase === 'send' && action === 'train') tally('Requested steps',total)
+    } else if (Number.isFinite(event.component) && Number.isFinite(event.offset)) {
+      add('Token value',event.component,undefined,'weight')
+      add('Position value',event.offset,undefined,'weight')
+      add('Sum',event.component+event.offset,undefined,'weight')
+    } else if (phase === 'tokens' || phase === 'mask' || scene === 'encode') {
+      if (phase === 'mask') tally('Visible tokens'+(Number.isFinite(total) ? ' (of '+total+')' : ''),index)
+      if (action === 'start') tally('Token IDs',count)
+      else words.forEach((word,i) => add(quote(word),ids?.[i],undefined,'id'))
+    } else if (action === 'test' || (top?.length && (phase === 'token' || scene === 'serve' || scene === 'brew'))) {
+      if (action === 'test') tally('Token position',index)
+      for (const choice of top || []) add((choice.token === token ? 'Chosen · ' : '')+quote(choice.token),choice.p,undefined,'%')
+    } else {
+      add(action === 'correct' && kind !== 'replay' ? 'Answer loss' : 'Training loss',event.loss,event.priorLoss)
+      add('Validation loss',event.validationLoss,event.priorValidationLoss)
+      if (phase === 'measure') add('Token penalty',event.penalty)
+      if (phase !== 'update' || kind !== 'guide') {
+        add('Chance of '+(target ? quote(target) : 'target'),probability,event.priorProbability,'%')
+      }
+      if (action === 'start' && phase === 'reply') tally('Parameters',event.parameters)
+    }
+    return rows
+  }
+
+  window.compareCafeStep = (event = {}) => ({...comparison(event),rows:measurements(event)})
+
+  function comparison(event) {
     const {action,phase,scene,kind,source,words = [],ids,top,token,step,score,count,index,total,
       guess,target,probability,parameters,weightBefore,weightAfter,penalty,component,offset} = event
     const text = words.map(short).join(' · ')

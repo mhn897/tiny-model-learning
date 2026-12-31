@@ -460,6 +460,7 @@ footer{padding:18px 0 30px}
       <p id="singleTurn" class="small">Up to 22 tokens per question. Each question gets a fresh order slip. The model sees only that slip. Earlier replies stay in your transcript.</p>
       <div id="feedbackHost"></div>
     </section>
+    <p id="traceNote" class="small" hidden></p>
     <section class="stack" id="trace">
       <div class="row" id="traceHeader" tabindex="-1">
         <div class="stack">
@@ -524,10 +525,13 @@ footer{padding:18px 0 30px}
     const [q,a] = row.querySelectorAll('input')
     return {prompt:q.value.trim(),answer:a.value.trim()}
   })
-  let model, dispose, selected, tick, current, previous, page = 0, picture = 0
+  let model, dispose, selected, tick, current, page = 0, picture = 0
   let busy = false, offline = false, scores = [], replies = [], reference
   let vectors, inference, embeddingRows = []
   let documents, returnPage = 0
+  let pinned, progressScores, displayed, displayedPage, livePoint, replyNumber = 0
+  const replyIds = new WeakMap()
+  const probes = new Map()
   const empty = []
   const step = () => scores.at(-1)?.step || 0
   const sections = [
@@ -547,6 +551,23 @@ footer{padding:18px 0 30px}
     window.workshopBeat({page:i,kind:'guide',group,scene,cafeTitle,labTitle,action:['examples','start','train','chat','explore','document'][i],phase:'visit'})
   }
   const corrections = new Set()
+  window.addEventListener('workshop-selection',({detail:{frame,mode}}) => {
+    const held = pinned
+    pinned = mode === 'live' ? null : frame
+    if (tick && (pinned || frame.source === 'journey')) stop()
+    if (!held && pinned) livePoint = dispose?.point()
+    if (held || pinned) {
+      if (!pinned && frame.diagram?.reply === selected?.id) livePoint = frame.diagram
+      refreshTrace()
+      if (!pinned) livePoint = null
+      vectors?.project?.(pinned)
+      documents?.project?.(pinned)
+    }
+    if (current && (held || pinned || frame.diagram?.train != null || frame.source === 'journey' ||
+        (frame.action === 'start' && frame.kind === 'live'))) {
+      refreshLesson(pinned || frame)
+    }
+  })
   const feedback = window.mountFeedback?.($('contextHost'),$('feedbackHost'),{askInput:$('ask'),experiment,prepareExamples})
   shown('singleTurn',!feedback)
   if (feedback) $('ask').removeAttribute('maxlength')
@@ -576,7 +597,8 @@ footer{padding:18px 0 30px}
     for (const el of all('#question input,#question button,#suggest button')) el.disabled = busy || offline
     write('stepLabel', 'Step ' + step() + (corrections.has(step()) ? ' · Correction' : step() ? ' · Trained' : ' · Random weights'))
     write('cap', step() + ' / 600')
-    $('play').disabled = $('scrub').disabled = busy || !step()
+    $('scrub').disabled = busy || !step()
+    $('play').disabled = $('scrub').disabled || !!pinned
     $('teachPhase').disabled = busy || !current
     for (const button of pictures) button.disabled = $('teachPhase').disabled
     $('explain').setAttribute('aria-live',busy ? 'off' : 'polite')
@@ -699,15 +721,28 @@ footer{padding:18px 0 30px}
     const body = JSON.stringify({action,...data,...(model ? {session:model.session} : {}),...(!reset ? {slow:$('slow').checked} : {})})
     const promptWords = pieces(data.prompt ?? reference?.prompt ?? '')
     const words = []
+    const reply = action === 'chat' ? ++replyNumber : null
+    if (action === 'train') progressScores = scores.slice()
     let measured
     function publish(event) {
       const detail = {...event,action,source}
+      if (reply && ['tokens','forward','token','reply'].includes(event.phase)) {
+        const stage = event.phase === 'tokens' ? 0 : event.phase === 'forward' ? 1 : 2
+        detail.diagram = {reply,choice:(event.index || 1)-1,stage,layer:0,head:0}
+        if (event.result) replyIds.set(event.result,reply)
+      }
+      if (action === 'train') {
+        const phase = {send:0,server:0,forward:1,loss:2,update:3,reply:3}[event.phase]
+        if (event.phase === 'update') progressScores[event.step] = {step:event.step,loss:event.loss}
+        if (phase != null) detail.diagram = {train:progressScores.length-1,phase}
+      }
       if (event.phase === 'loss') measured = event
       if (event.phase === 'update' && measured?.step === event.step) detail.priorLoss = measured?.loss
       if (event.phase === 'forward' && action === 'correct') detail.target = pieces(data.answer)[0]
       if (event.phase === 'reply' && action !== 'chat') {
         const result = event.result
         Object.assign(detail,result.probe)
+        if (current && result.probe) detail.priorProbability = current.probability
         detail.parameters = result.parameters
         detail.loss = result.feedback?.after ?? result.loss ?? result.history?.at(-1)?.loss
         detail.priorLoss = result.feedback?.before
@@ -764,11 +799,6 @@ footer{padding:18px 0 30px}
             return result
           }
           publish(event)
-          if (action === 'train') {
-            const frame = ['server','forward','loss','update'].indexOf(event.phase)
-            if (frame >= 0) explain(frame,true)
-            pictures.forEach((button,i) => button.classList.toggle('live',i === frame))
-          }
           if (event.phase === 'token') {
             words.push(event.token === '<eos>' ? '✓ End' : event.token)
             write('live','Live reply · ' + words.join(' '))
@@ -793,9 +823,7 @@ footer{padding:18px 0 30px}
     if (busy) return
     busy = true
     message('')
-    dispose?.()
-    dispose = null
-    shown('trace',false)
+    refreshTrace()
     if (!reset) {
       const anchor = progress || $(page === 4 ? 'inferenceProgress' : page === 3 ? 'question' : page === 2 ? 'trainbar' : 'launch')
       if (progress) progress.before($('platform'))
@@ -817,8 +845,7 @@ footer{padding:18px 0 30px}
         $('notice').before($('platform'))
         $('status').after($('live'))
       }
-      shown('trace',true)
-      if (!reset && page > 0 && page < 4 && selected && !dispose) replay(selected)
+      if (!reset) refreshTrace()
       write('status','')
       write('live','')
       controls()
@@ -839,8 +866,7 @@ footer{padding:18px 0 30px}
     shown('choices',i === 1)
     shown('chat',i === 3)
     if (i === 0 || i >= 4) {
-      dispose?.()
-      dispose = null
+      refreshTrace()
     } else {
       const baseline = i === 1 || !step()
       compare(baseline)
@@ -1024,8 +1050,9 @@ footer{padding:18px 0 30px}
       }
     },true)
     signal({phase:'reset',action:'reset'})
-    model = previous = current = reference = selected = null
+    model = current = reference = selected = null
     scores = []
+    probes.clear()
     replies = []
     corrections.clear()
     embeddingRows = []
@@ -1064,6 +1091,7 @@ footer{padding:18px 0 30px}
       embeddingRows = model.embeddingRows || []
       scores = [{step:0,loss:model.loss}]
       current = model.probe
+      probes.set(0,{...current,step:0})
       write('summary',examples.length + (examples.length === 1 ? ' example' : ' examples') + ' · ' + model.vocab.length + ' token IDs')
       write('intro','Imagine an espresso machine with its dials set at random. This model starts with ' + model.parameters.toLocaleString() + ' adjustable numbers called parameters. Step 0 shows what it guesses before you tune them.')
       const {tokens,ids} = model.example
@@ -1078,29 +1106,56 @@ footer{padding:18px 0 30px}
       }
       capture(reference.prompt,first,true)
       picture = 0
-      lesson()
-      draw()
+      refreshLesson()
       show(trainNow ? 2 : 1)
     })
     if (!error && trainNow) train(5)
   }
-  function lesson() {
+  function refreshLesson(frame = pinned) {
+    const history = progressScores || scores
+    const point = frame?.diagram
+    let index = point?.train ?? history.length - 1
+    let phase = point?.phase ?? picture
+    if (frame?.action === 'start') {
+      index = 0
+      phase = frame.phase === 'reply' ? 1 : 0
+    }
+    if (frame?.action === 'chat' && history[frame.step]) {
+      index = frame.step
+      if (frame.source === 'journey' || (index === 0 && point?.reply)) phase = 1
+    }
+    if (frame?.action === 'correct') {
+      const at = frame.step - (['forward','loss'].includes(frame.phase) ? 1 : 0)
+      if (history[at]) index = at
+    }
+    if (!history[index]) index = history.length - 1
+    const live = busy && !pinned && point?.train != null
+    pictures.forEach((button,i) => button.classList.toggle('live',live && i === phase))
+    $('play').disabled = busy || !!pinned || !step()
+    draw(index,history)
+    explain(phase,live,index)
+    const check = probes.get(index)
+    const previous = probes.get(check?.prior)
     write('probeTitle',reference.prompt)
-    write('guess',current.guess)
+    write('guess',check?.guess ?? '—')
     write('target',current.target)
     write('chanceLabel','Probability assigned to “' + current.target + '” as the first token')
-    const direction = !previous ? 'Predict what will happen to the green bar. Adjust once to test your idea.' :
-      current.probability > previous.probability ? 'The target gained ground. Did the top guess change too?' :
-      current.probability < previous.probability ? 'The target’s probability fell. One update tries to help many guesses at once.' :
-      'The target’s probability held steady. Compare training loss across all examples.'
-    const source = corrections.has(step()) ? 'Chat adjusted the weights once. This panel still checks your original first example. ' : ''
-    write('observe',source + (step() === 600 ? 'Training limit reached. Try a new question in Chat.' : direction))
     $('strips').replaceChildren()
-    for (const result of [previous,current].filter(Boolean)) {
+    if (!check) {
+      write('observe','Step ' + index + ' · Only training loss was recorded here. The first token is checked after the full set of updates.')
+      return
+    }
+    const direction = !previous ? 'Predict what will happen to the green bar. Adjust once to test your idea.' :
+      check.probability > previous.probability ? 'The target gained ground. Did the top guess change too?' :
+      check.probability < previous.probability ? 'The target’s probability fell. One update tries to help many guesses at once.' :
+      'The target’s probability held steady. Compare training loss across all examples.'
+    const source = corrections.has(index) ? 'Chat adjusted the weights once. This panel still checks your original first example. ' : ''
+    write('observe',source + (index === 600 ? 'Training limit reached. Try a new question in Chat.' : direction))
+    for (const result of [previous,check].filter(Boolean)) {
       const row = node('article','')
       const percent = result.probability * 100
       const label = node('div','','row')
-      label.append(node('span','Step ' + (result === current ? step() : result.step) + ' · Top choice “' + result.guess + '”'),node('strong','Target ' + (percent < .01 ? '<0.01%' : percent.toFixed(2) + '%')))
+      label.append(node('span','Step ' + result.step + ' · Top choice “' + result.guess + '”'),node('strong','Target ' + (percent < .01 ? '<0.01%' : percent.toFixed(2) + '%')))
       const track = node('div','','chance')
       const fill = node('div','')
       fill.style.width = percent + '%'
@@ -1108,30 +1163,33 @@ footer{padding:18px 0 30px}
       row.append(label,track)
       $('strips').append(row)
     }
-    explain(picture)
   }
-  function explain(i,live = false) {
-    picture = i
+  function explain(i,live,index) {
+    if (!pinned) picture = i
+    const check = probes.get(index)
     $('teachPhase').value = i + 1
     $('teachPhase').setAttribute('aria-valuetext',(i+1)+' of 4 · '+pictures[i].textContent.trim())
     write('phaseNumber',(i+1)+' / 4')
     pictures.forEach((el,j) => el.setAttribute('aria-pressed',j === i))
     write('explain',[
       'Lay out the practice cards together. That stack is one batch. The first card starts with “' + reference.prompt + '”. Each position can see its own card up to that point.',
-      'Cover the next word, guess, then uncover the correct word before guessing again. Training uses the correct text so far across both sides of each card.' + (live ? '' : ' At the last check the model would start the answer with “' + current.guess + '”.'),
+      'Cover the next word, guess, then uncover the correct word before guessing again. Training uses the correct text so far across both sides of each card.' + (live || !check ? '' : ' At step ' + index + ' the model would start the answer with “' + check.guess + '”.'),
       'Putting only 1% on the right word costs more points than giving it 40%. Your answer starts with “' + current.target + '”. The less chance the model gives the right pieces, the bigger the average penalty, called loss.',
       'If coffee tastes bitter, which dial could help? Working backward gives a gradient for each setting, a clue to how a small turn would affect loss. An optimizer uses those clues to adjust the weights when you train.'
     ][i])
   }
   function inspectPhase(i) {
     stop()
-    explain(i)
-    window.workshopBeat({page:2,kind:'guide',action:'train',phase:['batch','forward','loss','update'][i],
-      scene:['file','brew','score','adjust'][i],step:step(),words:pieces(reference.prompt),
-      count:model.examples.length,...current,loss:i === 2 ? scores.at(-1).loss : undefined,
-      token:i === 1 ? current.guess : i === 2 ? current.target : undefined,
+    const index = $('scrub').valueAsNumber
+    const check = probes.get(index)
+    explain(i,false,index)
+    window.workshopBeat({page:2,kind:'guide',action:'train',phase:['batch','forward','loss','update'][i],scrub:true,
+      diagram:{train:index,phase:i},scene:['file','brew','score','adjust'][i],step:index,words:pieces(reference.prompt),
+      count:model.examples.length,guess:check?.guess,target:current.target,probability:check?.probability,
+      priorProbability:probes.get(check?.prior)?.probability,loss:i === 2 ? scores[index].loss : undefined,
+      token:i === 1 ? check?.guess : i === 2 ? current.target : undefined,
       cafeTitle:['Lay out the recipe cards','Guess the next ingredient','Taste and check','Find the dial to turn'][i],
-      labTitle:['Use all examples together','First guess · '+current.guess,'Target · '+current.target,'How weights would change'][i]})
+      labTitle:['Use all examples together',check ? 'First guess · '+check.guess : 'Predict the next token','Target · '+current.target,'How weights would change'][i]})
   }
   pictures.forEach((button,i) => { button.onclick = () => inspectPhase(i) })
   $('teachPhase').oninput = e => inspectPhase(e.target.valueAsNumber - 1)
@@ -1141,24 +1199,28 @@ footer{padding:18px 0 30px}
     write('play','Replay')
     pictures.forEach(button => button.classList.remove('live'))
   }
-  function draw(index = step()) {
-    const high = Math.max(...scores.map(s => s.loss),.001)
-    const points = scores.map(({step:n,loss}) => [8 + 344 * n / Math.max(step(),1),80 - 72 * loss / high])
+  function draw(index,history) {
+    const high = Math.max(...history.map(s => s.loss),.001)
+    const points = history.map(({step:n,loss}) => [8 + 344 * n / Math.max(history.length-1,1),80 - 72 * loss / high])
     $('curve').setAttribute('d','M' + points.slice(0,index + 1).join(' L'))
     $('playhead').setAttribute('cx',points[index][0])
     $('playhead').setAttribute('cy',points[index][1])
-    $('scrub').max = step()
+    $('scrub').max = history.length-1
     $('scrub').value = index
-    write('position','Step ' + index + (corrections.has(index) ? ' · Correction' : '') + ' · ' + scores[index].loss.toFixed(3))
+    write('position','Step ' + index + (corrections.has(index) ? ' · Correction' : '') + ' · ' + history[index].loss.toFixed(3))
+    $('scrub').setAttribute('aria-valuetext',$('position').textContent)
   }
-  function reviewStep(index) {
-    draw(index)
-    window.workshopBeat({page:2,kind:'replay',scene:'score',phase:'loss',action:corrections.has(index)?'correct':'train',
+  function reviewStep(index,scrub = false) {
+    const check = probes.get(index)
+    const diagram = {train:index,phase:2}
+    refreshLesson({diagram})
+    window.workshopBeat({page:2,kind:'replay',scene:'score',phase:'loss',action:'train',diagram,scrub,
       group:corrections.has(index)?'Correction':'Teach',source:'curve',follow:!!tick,step:index,loss:scores[index].loss,
-      priorLoss:scores[index-1]?.loss,
+      priorLoss:scores[index-1]?.loss,probability:check?.probability,priorProbability:probes.get(check?.prior)?.probability,
+      target:check?.target,guess:check?.guess,
       cafeTitle:'Read the tasting notes',labTitle:'Recorded loss · '+scores[index].loss.toFixed(3)})
   }
-  $('scrub').oninput = e => { stop(); reviewStep(+e.target.value) }
+  $('scrub').oninput = e => { stop(); reviewStep(+e.target.value,true) }
   $('play').onclick = () => {
     if (tick) return stop()
     let index = 0
@@ -1170,12 +1232,12 @@ footer{padding:18px 0 30px}
     }, Math.max(25,Math.min(850,4000 / step())))
   }
   function applyUpdate(data) {
-    previous = {...current,step:step()}
+    probes.set(data.step,{...data.probe,step:data.step,prior:step()})
     current = data.probe
     embeddingRows = data.embeddingRows || []
     scores = data.history
-    lesson()
-    draw()
+    if (pinned) picture = 3
+    refreshLesson()
     controls()
   }
   for (const btn of all('[data-steps]')) btn.onclick = () => train(+btn.dataset.steps)
@@ -1187,7 +1249,9 @@ footer{padding:18px 0 30px}
       try {
         data = await request('train',{steps})
       } finally {
+        progressScores = null
         stop()
+        if (!data) refreshLesson()
       }
       applyUpdate(data)
       shown('latest',false)
@@ -1210,15 +1274,40 @@ footer{padding:18px 0 30px}
   function capture(prompt,data,check = false,label = '') {
     const row = node('article','')
     const button = node('button','▶ Replay')
-    const item = {prompt,data,button,check,label}
+    const item = {prompt,data,button,check,label,id:replyIds.get(data)}
     button.onclick = () => replay(item,true)
     row.append(node('span','Step ' + data.step + (label ? ' · ' + label : ''),'tag'),node('p',prompt),node('p',answer(data)),button)
     $('history').prepend(row)
     replies.push(item)
+    if (pinned?.diagram?.reply === item.id) refreshTrace()
   }
   function replay(item,focus = false) {
-    dispose?.()
     selected = item
+    if (focus) livePoint = null
+    refreshTrace(focus)
+  }
+  function refreshTrace(focus = false) {
+    const point = focus ? null : pinned?.diagram?.reply ? pinned.diagram :
+      livePoint?.reply === selected?.id ? livePoint : null
+    const item = point ? replies.find(entry => entry.id === point.reply) : selected
+    const available = page >= 1 && page <= 3 && (!busy || point || focus)
+    const missing = page >= 1 && page <= 3 && point && !item
+    shown('traceNote',!!missing)
+    if (missing) write('traceNote','The full reply trace is unavailable for this step. The timeline above shows the recorded event.')
+    if (!available || !item || focus || item !== displayed || page !== displayedPage) {
+      dispose?.()
+      dispose = displayed = null
+    }
+    if (!available || !item) {
+      shown('trace',false)
+      return
+    }
+    if (item === displayed) {
+      dispose?.project(point,!!pinned)
+      return
+    }
+    displayed = item
+    displayedPage = page
     shown('trace',true)
     const {prompt,data} = item
     const age = page === 2 && data.step !== step() ? ' · current model at step ' + step() : ''
@@ -1228,7 +1317,7 @@ footer{padding:18px 0 30px}
     shown('unknown',!!data.unknown.length)
     write('unknown','These pieces were missing from your examples and became <unk> → ' + data.unknown.join(', '))
     for (const entry of replies) entry.button.setAttribute('aria-pressed',entry === item)
-    dispose = window.showJourney($('player'),data,{page,focus})
+    dispose = window.showJourney($('player'),data,{page,focus,reply:item.id,paused:!!pinned,position:point})
     if (focus) {
       $('traceHeader').focus({preventScroll:true})
       $('traceHeader').scrollIntoView({block:'start'})

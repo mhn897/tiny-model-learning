@@ -41,6 +41,7 @@
       .vm-map details{padding:9px 16px;border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
       .vm-map summary{color:var(--blue);font-size:14px}
       .vm-map details p{margin-top:7px}
+      .vm-map[data-replay] *{animation:none!important;transition:none!important}
       @keyframes vm-arrive{from{opacity:.1;transform:scale(.07)}}
       @keyframes vm-link{to{stroke-dashoffset:-16}}
       @keyframes vm-pulse{from{opacity:.6;transform:scale(.1)}to{opacity:0;transform:scale(1)}}
@@ -120,6 +121,12 @@
     const note = root.querySelector('figcaption')
     const points = new Map()
     let index, reference, query, dense, total, count, active, ranked, inspected
+    let revision = 0, indexRevision, settings, text, position, replay
+    const notice = document.createElement('p')
+    notice.className = 'small'
+    notice.textContent = 'That map has changed. The timeline keeps the recorded numbers. Select Live for the current map.'
+    notice.hidden = true
+    host.before(notice)
 
     function status(phase,title,summary) {
       root.dataset.phase = phase
@@ -138,6 +145,9 @@
       write('position','Chunk —')
     }
     function clear() {
+      revision++
+      indexRevision = null
+      if (position) project(position)
       resetSeek()
       root.hidden = true
       delete root.dataset.phase
@@ -149,6 +159,8 @@
     }
     function start({mode,step,total:n}) {
       clear()
+      settings = {mode,step,total:n}
+      indexRevision = revision
       total = n
       dense = mode === 'model'
       root.hidden = !total
@@ -320,8 +332,10 @@
       rows.replaceChildren()
       inspect(inspected || reference || data.items[0])
     }
-    function begin(text,vector) {
+    function begin(value,vector) {
       if (!index) return
+      text = value
+      revision++
       resetSeek()
       query = vector
       ranked = reference = null
@@ -359,7 +373,7 @@
       inspect(inspected || hits[0] || points.values().next().value?.item || available[0])
     }
     function focus(id,notify=false) {
-      if (!index || pick.disabled) return
+      if (notify && (!index || pick.disabled)) return
       const item = available[id-1]
       if (!item) return
       inspected = null
@@ -377,7 +391,49 @@
     dots.onclick = labels.onclick = e => focus(Number(e.target.dataset.id),true)
     rows.onclick = e => focus(Number(e.target.closest('button')?.dataset.id),true)
     pick.onchange = () => focus(Number(pick.value),true)
+    function diagram(id) {
+      return {map:host.id,revision,chunk:id,checked:count,mapPhase:root.dataset.phase}
+    }
+    function project(point) {
+      const prior = position
+      position = point?.map === host.id ? point : null
+      if (!position) {
+        if (prior) host.replaceChildren(root)
+        replay = null
+        host.hidden = false
+        notice.hidden = true
+        return
+      }
+      const {chunk,checked,mapPhase} = position
+      const building = mapPhase === 'indexing' || mapPhase === 'ready'
+      const items = building && index ? index.items : available
+      const missing = position.revision !== (building ? indexRevision : revision) || !items[chunk-1]
+      notice.hidden = !missing
+      host.hidden = missing
+      if (missing) {
+        replay = null
+        host.replaceChildren(root)
+        return
+      }
+      if (!replay || prior.revision !== position.revision || prior.checked !== checked || prior.mapPhase !== mapPhase) {
+        const view = document.createElement('div')
+        replay = window.mountVectorMap(view,{select,onInspect:(item,target) => onInspect?.(item,target,position)})
+        replay.start(settings)
+        if (mapPhase === 'indexing') replay.add(items.slice(0,checked))
+        else {
+          replay.ready(index)
+          if (!building) {
+            replay.begin(text,query)
+            replay.scan(items.slice(0,checked))
+            if (mapPhase === 'ranked') replay.finish(ranked)
+          }
+        }
+        view.firstElementChild.toggleAttribute('data-replay',true)
+        host.replaceChildren(view.firstElementChild)
+      }
+      replay.focus(chunk)
+    }
     clear()
-    return {clear,start,add,ready,begin,scan,finish,focus}
+    return {clear,start,add,ready,begin,scan,finish,focus,diagram,project}
   }
 })()

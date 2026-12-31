@@ -27,13 +27,22 @@ function player(withMap=false) {
   stage.querySelectorAll = s => s === '.cafe-frame' ? [element(),element()] : titles
   const bar = get('.pf-bar')
   bar.querySelector = get
-  const frames = [[],[]]
+  const frames = [[],[]], selections = []
   const art = i => () => Object.assign(e => frames[i].push(e),{
     pause:() => frames[i].push('pause'),resume:() => frames[i].push('resume')
   })
   const window = {mountCafeArt:art(0),mountLabArt:art(1),explainCafeStep:e => 'About '+e.phase,
     compareCafeStep:e => ({cafe:'Order '+e.phase,model:'Task '+e.phase,evidence:'Step '+e.step})}
-  const context = {window,setTimeout(fn) { timers.set(fn,fn); return fn },clearTimeout:id => timers.delete(id)}
+  window.dispatchEvent = ({type,detail}) => {
+    if (type !== 'workshop-selection') return
+    assert.equal(detail.frame.phase,stage.dataset.phase)
+    assert.equal(detail.mode,stage.dataset.playback)
+    if (!stage.hidden) assert.equal(frames[1].findLast(e => e.phase),detail.frame)
+    selections.push(detail)
+  }
+  const context = {window,document:{createElement:element},CustomEvent:class {
+    constructor(type,{detail}) { Object.assign(this,{type,detail}) }
+  },setTimeout(fn) { timers.set(fn,fn); return fn },clearTimeout:id => timers.delete(id)}
   vm.runInNewContext(script,context)
   let send
   if (withMap) {
@@ -76,8 +85,131 @@ function player(withMap=false) {
     assert.deepEqual(frames[0],frames[1])
     assert.equal(frames[0].findLast(e => e.phase)?.phase,phase)
   }
-  return {get,click,timers,tick,push,seek,check,send,art:frames[0]}
+  const text = node => typeof node === 'string' ? node : node.textContent || node.children.map(text).join('')
+  const rows = () => get('.cafe-metrics').children.map(row => row.children.map(text).filter(Boolean).join(' · '))
+  return {get,click,timers,tick,push,seek,check,send,selections,rows,art:frames[0]}
 }
+
+test('one selection drives diagrams through pause, seeking, autoplay, Live and reset',() => {
+  const {push,click,seek,tick,selections} = player()
+  const diagram = {name:'curve',index:0,ready:false,graph:[1,2,3]}
+  push('loss',{diagram,step:0,loss:0,priorProbability:0,validationLoss:0,priorValidationLoss:0,priorScore:0})
+  diagram.index = 42
+  click('pause')
+  push('forward')
+  push('update')
+  assert.equal(selections.length,2)
+  click('next')
+  click('back')
+  seek(1)
+  const {frame} = selections.at(-1)
+  assert.deepEqual({...frame.diagram},{name:'curve',index:0,ready:false})
+  for (const key of ['step','loss','priorProbability','validationLoss','priorValidationLoss','priorScore']) assert.equal(frame[key],0)
+  click('pause')
+  tick()
+  tick()
+  seek(2)
+  click('live')
+  push('clear')
+  push('reset')
+  assert.deepEqual(selections.map(({frame,mode}) => frame.phase+' '+mode),[
+    'loss live','loss paused','forward paused','loss paused','loss paused',
+    'loss playing','forward playing','update live','forward paused','update live','clear live','reset live'
+  ])
+  assert.equal(selections.at(-1).frame.diagram,undefined)
+})
+
+test('direct diagram input selects its own event while passive arrivals wait',() => {
+  const {push,click,seek,timers,selections} = player()
+  push('batch',{scrub:true})
+  assert.equal(selections.at(-1).mode,'live')
+  push('loss')
+  seek(1)
+  push('update',{scrub:true,diagram:{index:2}})
+  push('reply')
+  assert.equal(selections.at(-1).frame.diagram.index,2)
+  assert.equal(selections.at(-1).mode,'paused')
+  click('pause')
+  assert.equal(timers.size,1)
+  push('pick',{scrub:true,diagram:{index:3}})
+  assert.equal(timers.size,0)
+  assert.equal(selections.at(-1).frame.diagram.index,3)
+  assert.equal(selections.at(-1).mode,'paused')
+  click('live')
+  assert.equal(selections.at(-1).mode,'live')
+})
+
+test('numbers compare only paired measurements, including a real zero, a tiny chance and negative weights',() => {
+  const {get,push,seek,rows} = player(true)
+  push('history',{loss:1,priorLoss:2,validationLoss:0,priorValidationLoss:0,
+    target:'8',probability:.000001,priorProbability:0,kind:'replay'})
+  assert.deepEqual(rows(),[
+    'Training loss · −1.000 · 2.000→1.000','Validation loss · No change · 0.000→0.000',
+    'Chance of “8” · +0.000100 pts · 0.0%→0.000100%'
+  ])
+  assert.equal(get('.cafe-basis').textContent,'Before → After')
+  push('loss',{action:'correct',loss:0})
+  assert.deepEqual(rows(),['Answer loss · 0.000'])
+  push('adjust',{kind:'replay',action:'practice',weightBefore:-.25,weightAfter:0})
+  assert.deepEqual(rows(),['One weight · +0.25000 · -0.25000→0.00000'])
+  push('pick',{action:'explore',score:0,priorScore:-.2})
+  assert.equal(get('.cafe-basis').textContent,'Initial → Current')
+  assert.deepEqual(rows(),['Cosine similarity · +0.200 · -0.200→0.000'])
+  push('compare',{action:'document',missingVector:true,score:0})
+  assert.deepEqual(rows(),[])
+  seek(3)
+  assert.deepEqual(rows(),['Answer loss · 0.000'])
+})
+
+test('only show measurements from this part of a token journey',() => {
+  const {get,push} = player(true)
+  const labels = () => get('.cafe-metrics').children.map(row => row.children[0].textContent)
+  const event = {action:'chat',source:'journey',words:['a','b'],ids:[0,2],token:'t',top:[{token:'t',p:.5},{token:'a',p:.1}]}
+  push('tokens',event)
+  assert.deepEqual(labels(),['“a”','“b”'])
+  push('attention',{...event,score:0})
+  assert.deepEqual(labels(),['Attention to “a”'])
+  push('token',event)
+  assert.deepEqual(labels(),['Chosen · “t”','“a”'])
+  push('clear',{action:'document'})
+  assert.deepEqual(labels(),[])
+})
+
+test('sorting distinguishes the selected pile from the whole deck',() => {
+  const {send,rows} = player(true)
+  const cue = {action:'sort',phase:'sort',scene:'file',kind:'guide',total:100}
+  send.beat({...cue,cafeTitle:'Shuffle the order slips',count:100})
+  assert.deepEqual(rows(),['All cards · 100'])
+  send.beat({...cue,cafeTitle:'Save some for a quiz',count:0})
+  assert.deepEqual(rows(),['Validation cards · 0','All cards · 100'])
+})
+
+test('a held-out test shows the chosen probability even when another token leads',() => {
+  const {send,rows} = player(true)
+  const cue = {action:'test',phase:'test',scene:'error',kind:'replay',index:5,words:['3','8'],token:'8'}
+  send.beat({...cue,top:[{token:'3',p:.7},{token:'8',p:.2}]})
+  assert.deepEqual(rows(),['Token position · 5','“3” · 70.0%','Chosen · “8” · 20.0%'])
+  send.beat({...cue,top:[{token:'3',p:.7}]})
+  assert.deepEqual(rows(),['Token position · 5','“3” · 70.0%'])
+})
+
+test('studio keyword matches use the query term count as the denominator',() => {
+  const {send,rows} = player(true)
+  const cue = {action:'search',phase:'search',scene:'match',kind:'guide',mode:'keyword',total:2}
+  send.beat({...cue,count:1,words:['cafe']})
+  assert.deepEqual(rows(),['Matched terms · 1','Search terms · 2'])
+  send.beat({...cue,count:0,words:[]})
+  assert.deepEqual(rows(),['Matched terms · 0','Search terms · 2'])
+})
+
+test('practice masking keeps the visible position and only the supplied IDs',() => {
+  const {send,rows} = player(true)
+  const cue = {action:'practice',phase:'mask',scene:'cut',index:4,total:7,target:'8',words:['cafe','closes','at']}
+  send.beat({...cue,kind:'guide'})
+  assert.deepEqual(rows(),['Visible tokens (of 7) · 4'])
+  send.beat({...cue,kind:'replay',ids:[0,4,9]})
+  assert.deepEqual(rows(),['Visible tokens (of 7) · 4','“cafe” · ID 0','“closes” · ID 4','“at” · ID 9'])
+})
 
 test('pause holds both scenes while source guards follow incoming work',() => {
   const {get,click,push,check,art} = player()

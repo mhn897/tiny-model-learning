@@ -24,22 +24,24 @@ The model reads pieces of text called **tokens**. A token ID works like an item 
 
 ### Follow the pictures
 
-The **Scene timeline** moves both pictures together. In the workshop it also controls the platform map. Read across from **The café** to **In the app**, then look below for the values or example behind the comparison. Try following one training step.
+Drag the **Scene timeline** beside the event counter. **The café**, **In the app**, **Numbers** and the linked diagram now show the same event. In the workshop, open the platform map to see where the work happened. One training step includes several events. Try following one update.
 
 1. After **Inspect the first guess**, choose **Pause** beside the café and model pictures. Select **Adjust once (+1 step)** just once.
 2. Drag the slider to the taste check or use **Next** as events arrive. The model has scored its guesses. The loss here measures the average penalty on the practice cards before the weights change.
-3. Choose **Next**. The barista turns the dials and the optimizer adjusts the weights. Read the two loss values from left to right to see what changed. Use **Back** to confirm that the first value came from the taste check.
+3. Choose **Next**. The barista turns the dials and the optimizer adjusts the weights. Under **Numbers**, read **Before → After**. The signed difference is the new loss minus the old loss. Use **Back** to check that the first value came from the taste check.
 4. Choose **Resume** to play the events waiting for you or **Live** to jump straight to the newest one. To see a different comparison, inspect a chat reply. Looking up menu codes shows tokens paired with their IDs. Serving the next item shows the chosen token and its probability when available.
 
-The same picture controls work in the [guide](http://127.0.0.1:8778/) and [café studio](http://127.0.0.1:8778/studio). The label below the pictures tells you where the comparison came from. **Live event** marks a workshop action or server event. That same event reads **Recorded event** when you pause or revisit it. **Guide** walks through an example. **Replay** revisits a recorded result. In the workshop, **Slow down live steps** gives you more time between events.
+**Read the numbers.** A bar shows the current value and a marker shows the earlier one, when available. Each loss bar uses the larger value in its own pair as the full width. Probability bars run from 0% to 100%. A rise from 10% to 15% is a gain of 5 percentage points, shown as **+5.0 pts**. The loss chart compares consecutive steps. The first answer token’s chance compares recorded checks, which can span several updates. A single reading means there’s no earlier reading to compare here.
 
-Dragging the scene timeline pauses the pictures just like **Pause**. Training, replies and independent diagrams can keep going. The timeline only reads recent events in this tab. Reloading clears them.
+**Check the source.** **Live event** marks a workshop action or server event. That event reads **Recorded event** when you pause or revisit it. **Guide** walks through an example. **Replay** revisits a recorded result. A step such as sending a request may have no measurement. In the workshop, **Slow down live steps** gives you more time between events.
 
-If the pictures are paused, choose **Live** to follow a diagram’s own slider again. You can explore without adding a training step.
+Each page has its own timeline. Dragging it pauses playback while training and replies can continue. New events wait for you. Moving a diagram’s own slider selects that event immediately, even while paused. Choose **Live** to follow incoming events again or to start a diagram’s own playback.
 
 - In **Teach**, the phase slider follows live updates and becomes available again when the run finishes. The loss chart and chat replay sliders browse recorded steps and token choices.
-- Use the slider inside a guide lesson to revisit a step. In the studio, choose a tour scene, then explore practice phases, token coordinates, attention rows or reply choices.
+- Use the slider inside a [guide](http://127.0.0.1:8778/) lesson to revisit a step. In the [studio](http://127.0.0.1:8778/studio), choose a tour scene, then explore practice phases, token coordinates, attention rows or reply choices.
 - In **Explore**, move through vector matches by rank. On a document map, inspect a chunk by number before choosing a passage.
+
+Looking back leaves the model’s current weights intact. The timeline holds up to 4,096 events. Replacing a search or run can leave an old event’s readings available after its full diagram is gone. Reloading the page, resetting the model or clearing documents clears the earlier events.
 
 ## Context and corrections
 
