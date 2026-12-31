@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Train from scratch · Tiny model workshop</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f5;--ink:#152e37;--muted:#486068;--card:white;--rule:#c6d4d1;--line:#879c9e;--blue:#144f9f;--sky:#e7f0ff;--jade:#00664f;--mint:#d8f4e9;--warm:#91390e;--peach:#ffead8;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--serif:Georgia,"Times New Roman",serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#101d23;--card:#192a32;--ink:#f4f4eb;--muted:#b6c8d0;--rule:#405961;--line:#788f99;--blue:#a3caff;--sky:#223f62;--jade:#91e7c7;--mint:#114637;--peach:#522e21;--warm:#ffbc90}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+body>*{width:min(1130px,100% - clamp(30px,7vw,108px));margin:auto}
+h1,h2,h3,p,figure,ol{margin:0}
+h1,h2,.brand{font:400 1em/1.07 var(--serif);letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(40px,5.2vw,68px);margin:6px 0 10px}
+h1 em{color:var(--blue)}
+h2{font-size:clamp(28px,3vw,38px)}
+h3{font-size:18px;line-height:1.3}
+a{color:var(--blue);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+:where(input,textarea,button,select){accent-color:var(--blue);font:inherit;color:inherit;max-width:100%;min-width:0}
+:where(button,input:not([type=range]),textarea,select){background:var(--card);border:1px solid var(--line);border-radius:9px;min-height:42px;padding:9px 13px}
+:where(button,summary,input[type=range],select){cursor:pointer}
+:where(button,summary){font-size:15px;font-weight:620;line-height:1.3}
+button:disabled{cursor:default;opacity:.52}
+button:not(:disabled):hover{border-color:var(--blue);color:var(--blue);background:var(--sky)}
+button.primary,button.teal{background:var(--blue);border-color:var(--blue);color:var(--card)}
+button.teal{background:var(--jade);border-color:var(--jade)}
+:is(.primary,.teal):not(:disabled):hover{background:var(--ink);color:var(--card);border-color:var(--ink)}
+button.text{color:var(--blue);border-color:transparent;background:transparent;padding-inline:6px}
+button.soft{color:var(--jade);background:var(--mint);border-color:transparent}
+input[type=text],textarea{width:100%}
+textarea{resize:vertical;display:block}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
+small,.small,footer{color:var(--muted);font-size:14px}
+.tag,.count{font:600 12px/1.4 var(--mono);letter-spacing:.06em;color:var(--blue);text-transform:uppercase}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.start{justify-content:flex-start;gap:8px}
+.row>*{min-width:0}
+header{padding:15px 0;border-bottom:1px solid var(--rule)}
+header nav{font-size:15px}
+#openDocuments svg{width:21px;height:21px}
+#openDocuments,#docBack{gap:6px}
+#docIntro{padding:12px;background:var(--sky);color:var(--blue);border-radius:10px}
+#slow{width:18px;height:18px}
+.brand{font-size:24px;gap:11px}
+.brand svg{width:32px;height:32px;color:var(--jade)}
+#hero{display:grid;grid-template-columns:1.6fr 1fr;align-items:center;gap:12px;padding:22px 0}
+#hero p{max-width:54ch}
+#hero .text{padding-left:0}
+#harbor{width:100%;max-height:181px;overflow:visible}
+#boat{animation:bob 4s ease-in-out 2 alternate;transform-origin:133px 112px}
+#beam{animation:beam 3s ease-in-out 2 alternate;transform-origin:326px 54px}
+#birds{animation:glide 8s ease-out}
+@keyframes bob{to{transform:translate(-14px,3px) rotate(-5deg)}}
+@keyframes beam{to{transform:scaleY(.4);opacity:.45}}
+@keyframes glide{from{transform:translate(55px,6px)}}
+#route{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-block:1px solid var(--rule);margin-bottom:20px}
+#route button{display:flex;justify-content:center;align-items:center;gap:10px;padding:12px 6px;border:0;border-radius:0;background:transparent;color:var(--muted);position:relative}
+#route button:disabled{opacity:1}
+#route button+button:before{content:"";width:7px;height:7px;border-top:1px solid var(--line);border-right:1px solid var(--line);transform:rotate(45deg);position:absolute;left:-5px}
+#route span{border-radius:50%;width:27px;height:27px;border:1px solid var(--line);display:grid;place-items:center;font:600 13px var(--mono)}
+#route :not(:disabled):hover,#route [aria-current=step]{color:var(--blue)}
+#route [aria-current=step]{box-shadow:inset 0 -3px var(--blue)}
+#route [aria-current=step] span{background:var(--blue);border-color:var(--blue);color:var(--card)}
+#route [data-explore]{color:var(--jade)}
+#experiments{gap:22px}
+#vectorHost,#inferenceHost{min-width:0}
+#workbar{padding:10px 0}
+#notice{margin-bottom:14px;color:var(--warm);background:var(--peach);border-radius:10px;padding:14px}
+#notice:empty{display:none}
+#status{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
+#live:not(:empty){border-left:3px solid var(--jade);padding:9px 13px;background:var(--mint);color:var(--jade);font:600 14px/1.5 var(--mono)}
+#live:empty{display:none}
+.stack{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:16px;padding:clamp(15px,2.1vw,26px)}
+.columns{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);align-items:start;gap:18px}
+#editor label{display:grid;gap:5px;font-size:14px;font-weight:600}
+#editor input{font-size:16px;font-weight:400}
+#rows{display:grid;gap:10px;max-height:42vh;overflow:auto;padding:6px;margin:-6px}
+.example{display:grid;align-items:end;grid-template-columns:25px 1fr 1fr 35px;gap:9px}
+#editor .example label:nth-child(2){color:var(--blue)}
+#editor .example label:nth-child(3){color:var(--jade)}
+#editor .example input{color:var(--ink);min-width:0}
+.example .idx{font:600 14px/44px var(--mono);color:var(--muted)}
+.example button{padding:0;font-size:22px;color:var(--muted)}
+#load{border-top:1px dashed var(--rule);padding-top:12px}
+#load summary{color:var(--blue);padding:4px 0}
+#load[open] summary{margin-bottom:10px}
+#bulk{font:14px/1.5 var(--mono);white-space:pre;overflow:auto;tab-size:4}
+#build{padding:12px 19px;font-size:16px}
+#launch{background:var(--card);padding:4px 0}
+#preview{background:var(--sky);border:1px solid transparent}
+#preview .sketch{border:1px solid var(--rule);background:var(--card);border-radius:12px;padding:14px;display:grid;gap:5px}
+#preview .sketch p{font:21px/1.3 var(--serif)}
+.slicer{display:block;height:40px;width:100%;color:var(--blue)}
+.slicer path,.network path{stroke-dasharray:5 6;animation:feed 1.6s linear 2}
+@keyframes feed{to{stroke-dashoffset:-44}}
+.tickets{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.ticket{display:inline-grid;min-width:28px;max-width:100%;padding:5px 9px;border-radius:7px;justify-items:center;background:var(--sky);color:var(--blue);font:600 14px/1.4 var(--mono);animation:arrive .42s both;animation-delay:var(--delay)}
+.ticket.answer{background:var(--mint);color:var(--jade)}
+.ticket.marker{background:var(--peach);color:var(--warm)}
+.ticket small{font:12px/1.6 var(--mono);color:inherit;opacity:.88}
+#preview .ticket:not(.answer){background:var(--card)}
+@keyframes arrive{from{opacity:0;transform:translateY(-9px) scale(.96)}}
+.baseline{display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,.42fr);align-items:center;gap:24px}
+.network{width:100%;max-height:118px;color:var(--jade)}
+.network circle{animation:flash 1.5s ease-in-out 2 alternate}
+.network g:nth-child(2) circle{animation-delay:.35s}
+.network g:nth-child(3) circle{animation-delay:.65s}
+@keyframes flash{50%{fill:var(--mint);stroke-width:3}}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bubble{background:var(--sky);border-radius:14px 14px 14px 2px;padding:14px 18px;display:grid;align-content:start;gap:8px;min-width:0}
+.bubble p,#selectedText{font:22px/1.3 var(--serif)}
+.bubble.before{background:var(--peach)}
+.bubble.before .tag{color:var(--warm)}
+.bubble.target{background:var(--mint)}
+.bubble.target .tag{color:var(--jade)}
+.bubble button{min-height:34px;padding:5px 9px;font-size:14px}
+#lesson{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+#loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#loop button{text-align:center;border-radius:11px;padding:10px 2px;background:var(--sky);color:var(--blue);position:relative;display:grid;align-content:start}
+#loop button:nth-child(3){background:var(--peach);color:var(--warm)}
+#loop button:nth-child(4){background:var(--mint);color:var(--jade)}
+#loop button+button:before{content:"→";position:absolute;left:-14px;top:25%;z-index:1;background:var(--card);line-height:20px;width:20px;border-radius:50%;font-weight:bold;color:var(--ink)}
+#loop svg{width:100%;max-height:66px;stroke:currentColor;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#loop span{font-size:14px;font-weight:600;margin:5px 3px 0;line-height:1.3}
+#loop .live{box-shadow:0 0 0 2px currentColor;animation:nudge .25s ease-out}
+@keyframes nudge{50%{transform:translateY(-4px)}}
+#loss{background:var(--paper);padding:14px;border-radius:12px;gap:8px}
+#chart{width:100%;height:88px;color:var(--jade);display:block}
+#curve{stroke:currentColor;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
+#playhead{fill:var(--warm);stroke:var(--card);stroke-width:2}
+#scrub{flex:1;width:100%;min-width:96px;margin:2px}
+#position{font:13px var(--mono)}
+#trainbar{padding-block:12px;border-block:1px solid var(--rule)}
+#trainbar .start{gap:6px}
+#cap{font-size:14px;color:var(--muted)}
+#batch summary{color:var(--blue);padding:7px}
+#probe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center}
+#probe .bubble{padding:11px 14px;gap:5px}
+#probe .answers{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#strips{display:grid;gap:7px;font-size:14px}
+.chance{height:14px;background:var(--paper);border-radius:6px;overflow:hidden;border:1px solid var(--rule)}
+.chance div{height:100%;background:var(--jade);border-radius:5px;transform-origin:left;animation:grow .7s ease-out}
+@keyframes grow{from{transform:scaleX(0)}}
+#strips article:first-child:not(:only-child) .chance div{background:var(--line)}
+#probeTitle{font-family:var(--serif);font-size:21px}
+#loop button{border:2px solid transparent}
+#loop button[aria-pressed=true],#loop button:hover{border-color:currentColor}
+#loop button:disabled{opacity:1}
+@media(max-width:790px){#probe{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:901px) and (max-height:850px){
+ header{padding:9px 0}
+ #hero{padding:10px 0}
+ #harbor{max-height:148px}
+ h1{font-size:clamp(38px,4.7vw,58px)}
+ .panel{padding:18px}
+ #route{margin-bottom:12px}
+ #workbar{padding-block:5px}
+ #editor,.baseline .stack{gap:10px}
+ #rows{max-height:215px}
+}
+#question{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#question input{flex:1 1 180px}
+#contextHost:empty,#feedbackHost:empty{display:none}
+#suggest{display:flex;gap:6px;overflow-x:auto;padding:5px;margin:-5px}
+#suggest button{flex:none;max-width:min(90%,330px);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:14px;min-height:35px;border-radius:16px;padding:5px 12px}
+#selectedText{color:var(--jade)}
+#history{display:grid;gap:6px}
+#history article{padding:12px 0;display:grid;align-items:center;gap:12px;grid-template-columns:110px 1fr 1.2fr auto;border-bottom:1px solid var(--rule)}
+#history [aria-pressed=true]{color:var(--jade);background:var(--mint);border-color:var(--jade)}
+#history article p:first-of-type,#selectedPrompt{white-space:pre-wrap}
+#history article p:first-of-type{color:var(--blue)}
+#traceHeader{border-bottom:1px solid var(--rule);padding:5px 0 14px}
+#traceHeader .stack{gap:5px}
+#unknown{font-size:14px;color:var(--warm)}
+footer{padding:18px 0 30px}
+@media(max-width:900px){
+ .columns,#lesson{grid-template-columns:minmax(0,1fr)}
+ #preview{grid-template-columns:1fr 1fr;align-items:center}
+ #hero{grid-template-columns:1.6fr 1fr}
+ #history article{grid-template-columns:95px 1fr auto}
+ #history article p:nth-of-type(2){grid-column:2}
+ #history article button{grid-area:1/3/3}
+}
+@media(max-width:640px){
+ #hero{grid-template-columns:1fr;position:relative;gap:6px;padding:17px 0}
+ #hero h1{font-size:clamp(35px,7vw,44px);max-width:66%}
+ #harbor{position:absolute;right:0;top:27px;width:37%;height:90px}
+ .brand{font-size:21px}
+ header{gap:7px;padding:9px 0}
+ header nav{font-size:14px}
+ #route button{flex-direction:column;justify-content:flex-start;gap:4px;font-size:clamp(11px,3.3vw,13px);padding:9px 2px}
+ #route span{width:23px;height:23px;font-size:12px}
+ #route{margin-bottom:13px}
+ #preview,.answers,.baseline{grid-template-columns:1fr}
+ .example{grid-template-columns:1fr 32px;align-items:center;gap:6px}
+ .example .idx{grid-column:1;font-size:12px;line-height:1.2}
+ .example .idx:before{content:"Example "}
+ .example label{grid-column:1/-1}
+ .example button{grid-area:1/2;min-height:30px}
+ #rows{max-height:46vh}
+ .network{max-height:94px}
+ .baseline{gap:10px}
+ #loop{gap:6px}
+ #loop span{font-size:12px}
+ #loop button+button:before{left:-11px;width:16px;line-height:16px;top:16%}
+ #history article{grid-template-columns:1fr auto;gap:4px 10px}
+ #history article p:nth-of-type(n){grid-column:1/-1}
+ #history article button{grid-area:1/2}
+ #trainbar button{padding:8px}
+ #build{width:100%}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="row">
+  <div class="brand row start"><svg viewBox="0 0 36 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 14h21v5a10.5 10.5 0 0 1-21 0zM24 15h3a4 4 0 0 1 0 8h-4M1 31h27M10 10c-4-4 4-4 0-8M17 10c-4-4 4-4 0-8"/></svg>Model workshop</div>
+  <nav class="row">
+    <button type="button" id="openDocuments" class="soft row start" hidden aria-controls="documents">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2h11l4 4v4M14 2v5h4M3 2v19h8M7 10h4m-4 4h3"/><circle cx="16" cy="15" r="4"/><path d="m19 18 4 4"/></svg>
+      Learn from documents
+    </button>
+    <button type="button" id="docBack" class="soft" hidden>← Back to examples</button>
+    <label class="row start"><input id="slow" type="checkbox" checked> Slow down live steps</label>
+    <button id="platformButton" type="button" aria-controls="platform">Platform map</button>
+    <a href="/studio" target="_blank" rel="noopener">Café studio ↗</a>
+    <a href="/" target="_blank" rel="noopener">Field guide ↗</a>
+  </nav>
+</header>
+<main>
+  <div id="hero">
+    <div>
+      <p class="tag">A tiny Transformer &nbsp; / &nbsp; On this Mac</p>
+      <h1>Teach a <em>tiny model.</em></h1>
+      <p>Imagine a new barista at the harbor café. Can a few practice questions teach them which boat is blue? Give your model examples, see its first guess, then decide when to train.</p>
+      <button class="text" data-explore hidden>Explore vectors and inference →</button>
+    </div>
+    <svg id="harbor" viewBox="0 0 440 186" fill="none" stroke-linecap="round" aria-hidden="true">
+      <defs>
+        <linearGradient id="light"><stop stop-color="#ffcd66" stop-opacity="0"/><stop offset="1" stop-color="#ffc450" stop-opacity=".85"/></linearGradient>
+      </defs>
+      <path fill="var(--sky)" d="M24 132C15 88 55 44 104 50C143 53 167 13 219 20C263 23 251 39 292 26C367 1 409 58 414 132Z"/>
+      <circle cx="229" cy="72" r="36" fill="#ffc177"/>
+      <path fill="var(--mint)" d="M11 130Q85 98 160 114T286 106T432 129Q363 202 189 176T11 130Z"/>
+      <path stroke="var(--jade)" stroke-width="1.6" d="M2 131Q49 119 77 127M168 137Q194 129 222 134T287 128M83 154Q120 149 174 155T233 153M196 170Q221 167 252 170M318 146Q345 142 394 148M44 140l13-2M277 155h23"/>
+      <g id="birds" stroke="var(--blue)" stroke-width="2"><path d="M75 39q8-3 14 5q1-8 9-8M108 22q5-2 10 3q1-5 6-6M169 65q5 1 8 5q1-5 7-6"/></g>
+      <g id="boat" stroke="#1b4855" stroke-width="2" stroke-linejoin="round">
+        <path fill="#fe925b" d="M86 121l84-4-15 16-51 2Z"/>
+        <path d="M128 118V59M128 60l19 5-19 5" fill="#fe925b"/>
+        <path d="M122 76l-30 37h30Z" fill="#fffdf7"/>
+        <path d="M134 78l23 32-23 2Z" fill="#5d9de6"/>
+      </g>
+      <path fill="url(#light)" id="beam" d="M326 54L36 5V87Z"/>
+      <g stroke="#173e4d" stroke-width="2.2" stroke-linejoin="round">
+        <path fill="#619987" d="M265 129l24-18 36-2 15-10 25 7 16 13 26 6 10 9Z"/>
+        <path fill="#fff9ea" d="M310 62h31l9 60h-49Z"/>
+        <path fill="#fc8753" stroke="none" d="M309 73h32l2 15h-36Zm-4 30h41l2 12h-45Z"/>
+        <path fill="#fff9ea" d="M307 61h37v6h-37Z"/>
+        <path fill="#ffcd66" d="M314 42h23v19h-23Z"/>
+        <path fill="#fc8753" d="M310 42l16-13 15 13Zm16-13v-7"/>
+        <path fill="#173e4d" d="M321 122v-11a5 5 0 0 1 10 0v11Zm4-30v6"/>
+      </g>
+    </svg>
+  </div>
+  <div class="row" id="workbar" hidden>
+    <div class="row start"><strong id="stepLabel"></strong><small id="summary"></small></div>
+    <button type="button" id="edit" class="text">Reset &amp; edit examples</button>
+  </div>
+  <nav id="route" aria-label="Workshop steps">
+    <button aria-current="step"><span>1</span>Examples</button>
+    <button disabled><span>2</span>Random model</button>
+    <button disabled><span>3</span>Teach</button>
+    <button disabled><span>4</span>Chat</button>
+    <button data-explore hidden><span>5</span>Explore</button>
+  </nav>
+  <div id="platform"></div>
+  <p role="alert" id="notice" tabindex="-1"></p>
+  <p role="status" id="status"></p>
+  <p id="live"></p>
+  <section id="data" class="columns">
+    <form class="panel stack" id="editor" autocomplete="off">
+      <div class="row">
+        <h2>Your examples</h2>
+        <button type="button" class="soft" id="sample">Try the lighthouse sample</button>
+      </div>
+      <p class="small">Think of each row as a practice card. Put the question on the left and the reply you want on the right. Use fictional data only. Each side fits up to 22 pieces of text (tokens) and 240 characters.</p>
+      <p id="docIntro" class="small" hidden>These cards work like a sentence with the ending covered. The left side starts a passage and the right side finishes it. Check each split. Build to see the first guess or choose five practice steps too.</p>
+      <div id="rows"></div>
+      <template id="pair">
+        <div class="example">
+          <span class="idx"></span>
+          <label>Question<input placeholder="Who keeps the light?" type="text" required maxlength="240"></label>
+          <label>Answer<input placeholder="Mira" type="text" required maxlength="240"></label>
+          <button type="button">×</button>
+        </div>
+      </template>
+      <div class="row">
+        <div class="row start">
+          <button type="button" id="add">＋ Add example</button>
+          <span class="small" id="total"></span>
+        </div>
+        <button type="button" class="text" id="clear">Clear all</button>
+      </div>
+      <details id="load">
+        <summary>Paste or import several examples</summary>
+        <div class="stack">
+          <p id="guide" class="small">One pair per line, with a tab between question and answer. Copy two columns from a spreadsheet without headers, or choose a UTF-8 .tsv or .txt file up to 64 KB.</p>
+          <input type="file" id="file" aria-label="Choose examples file" accept=".tsv,.txt">
+          <textarea id="bulk" rows="4" aria-describedby="guide" aria-label="Tab-separated pairs" placeholder="Who keeps the light?&#9;Mira&#10;Which boat is red?&#9;Moon"></textarea>
+          <div><button type="button" id="import">Add rows to examples</button></div>
+        </div>
+      </details>
+      <div class="row" id="launch">
+        <button class="primary" id="build">Build random model →</button>
+        <button type="submit" class="teal" id="docTrain" hidden>Build &amp; train 5 steps →</button>
+        <small>You decide when to start training.</small>
+      </div>
+      <p id="locked" hidden>These examples belong to this run. Reset the model to edit them.</p>
+    </form>
+    <aside id="preview" class="panel stack">
+      <div class="stack">
+        <p class="tag">Inside one example</p>
+        <h2>Words into pieces</h2>
+        <p id="previewNote">Cut an order slip into pieces. “Tea?” gives you two tokens, the word “tea” and the question mark.</p>
+      </div>
+      <div>
+        <div class="sketch">
+          <span class="tag" id="previewLabel">Sample</span>
+          <p id="phrase"></p>
+        </div>
+        <svg class="slicer" viewBox="0 0 260 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M130 0V8Q130 15 120 15H41Q30 15 30 25V36M130 0V36M130 0V8Q130 15 140 15H219Q230 15 230 25V36"/>
+          <polyline points="26,32 30,36 34,32"/><polyline points="126,32 130,36 134,32"/><polyline points="226,32 230,36 234,32"/>
+        </svg>
+        <div class="tickets" id="previewWords"></div>
+      </div>
+      <p class="small">A café menu might call tea item 7. Here each distinct piece gets its own number, a token ID. Type the same word twice and check its IDs after you build.</p>
+    </aside>
+  </section>
+  <div id="work" class="stack" hidden>
+    <section id="random" class="panel stack">
+      <div class="baseline">
+        <div class="stack">
+          <h2>Before the first lesson</h2>
+          <p id="intro"></p>
+          <div id="ids" class="tickets"></div>
+          <p class="small">Each word or mark has a number, like a menu code. This is its token ID. Orange marks where to start, answer and stop. Training changes the settings while the IDs stay the same.</p>
+        </div>
+        <div>
+          <svg class="network" viewBox="0 0 220 112" fill="var(--sky)" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path fill="none" d="M16 30L95 15 176 56 95 56 16 30M16 82L95 15M95 56 16 82 95 97 176 56H210M16 30 95 97M202 49l8 7-8 7"/>
+            <g><circle cx="16" cy="30" r="9"/><circle cx="16" cy="82" r="9"/></g>
+            <g fill="var(--peach)"><circle cx="95" cy="15" r="9"/><circle cx="95" cy="56" r="9"/><circle cx="95" cy="97" r="9"/></g>
+            <circle cx="176" cy="56" r="11" fill="var(--mint)"/>
+          </svg>
+          <p class="small" style="text-align:center">Sketch of the network at step 0</p>
+        </div>
+      </div>
+    </section>
+    <section id="teach" class="panel stack" hidden>
+      <div class="row"><h2>Teach one step at a time</h2><small>One step uses all your examples.</small></div>
+      <div id="probe">
+        <div class="stack">
+          <p id="probeTitle"></p>
+          <div class="answers">
+            <div class="bubble before"><span class="tag">Top choice</span><p id="guess"></p></div>
+            <div class="bubble target"><span class="tag">Your first token</span><p id="target"></p></div>
+          </div>
+        </div>
+        <div class="stack">
+          <strong id="chanceLabel"></strong>
+          <p class="small">Suppose tea goes from 10% to 30% while coffee still leads at 50%. Tea gained ground, but coffee wins. The bar follows your answer’s first token. The model picks the highest score.</p>
+          <div id="strips"></div>
+          <p class="small" id="observe" role="status"></p>
+        </div>
+      </div>
+      <div class="row" id="trainbar">
+        <div class="row start">
+          <button class="primary" data-steps="1">Adjust once (+1 step)</button>
+          <details id="batch">
+            <summary>More steps</summary>
+            <div class="row start">
+              <button data-steps="5">+5</button>
+              <button data-steps="30">+30</button>
+              <button data-steps="120">+120</button>
+            </div>
+          </details>
+          <span id="cap"></span>
+        </div>
+        <div class="row start">
+          <button class="text" data-explore hidden>Explore vectors &amp; improve</button>
+          <button id="chatNow" class="teal">Chat now →</button>
+        </div>
+      </div>
+      <div id="lesson">
+        <div class="stack">
+          <p class="small">Select a picture to explore each part of one step.</p>
+          <div id="loop" role="group" aria-label="How training works">
+            <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M23 45 17 14l38-7 2 11M25 51l-1-35h39v8M32 23h41v38H32zM40 32h21M40 41h24M40 50h12"/></svg><span>Read examples</span></button>
+            <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M12 9h66v38H45L28 59V47H12zM22 28h9M38 28h9M57 22c2-7 14-4 10 2l-5 5v1m0 6h.1"/></svg><span>Guess next tokens</span></button>
+            <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M13 15h50v13H13zM13 41h41v13H13zM68 41l10 10m0-10L68 51M69 22l4 4 8-11"/></svg><span>Check guesses</span></button>
+            <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M14 15h62M14 34h62M14 53h62"/><g fill="var(--card)"><circle cx="30" cy="15" r="6"/><circle cx="58" cy="34" r="6"/><circle cx="39" cy="53" r="6"/></g></svg><span>Adjust weights</span></button>
+          </div>
+          <p class="small" id="explain" aria-live="polite"></p>
+        </div>
+        <div id="loss" class="stack">
+          <div class="row"><strong>Training loss</strong><output id="position"></output></div>
+          <svg id="chart" viewBox="0 0 360 88" preserveAspectRatio="none" role="img" aria-label="Training loss by step">
+            <path stroke="var(--rule)" fill="none" stroke-dasharray="4 5" d="M8 8H352M8 44H352M8 80H352"/>
+            <path id="curve"/><circle id="playhead" r="5"/>
+          </svg>
+          <div class="row start"><button id="play">Replay</button><input id="scrub" aria-label="Inspect recorded training step" type="range" min="0" max="0" value="0"></div>
+          <small>Like marks lost on a quiz, lower is better. This tracks your practice examples. Replay reads the scorebook without undoing a step.</small>
+        </div>
+      </div>
+    </section>
+    <section class="stack" id="compare">
+      <div class="row"><h3 id="original"></h3><p class="small" id="correct"></p></div>
+      <div class="answers">
+        <div class="bubble before">
+          <div class="row"><span class="tag">Random · step 0</span><button id="first">▶ Replay</button></div>
+          <p id="wild"></p>
+        </div>
+        <div class="bubble target" id="after">
+          <div class="row"><span class="tag" id="afterLabel"></span><button id="latest">▶ Replay</button></div>
+          <p id="learned"></p>
+        </div>
+      </div>
+      <p class="small" id="tip"></p>
+      <div id="choices" class="row start">
+        <button class="primary" id="inspect">Inspect the first guess →</button>
+        <button id="chatEarly">Chat now →</button>
+      </div>
+    </section>
+    <section class="panel stack" id="chat" hidden>
+      <div class="row">
+        <h2>Ask your model</h2>
+        <div class="row start">
+          <button id="again">← Back to training</button>
+          <button class="soft" data-explore hidden>Explore vectors &amp; improve →</button>
+        </div>
+      </div>
+      <div id="contextHost"></div>
+      <form id="question" autocomplete="off">
+        <input required type="text" id="ask" aria-label="Ask your model" placeholder="Ask a question or try different words" maxlength="240">
+        <button class="primary" id="send">Send →</button>
+      </form>
+      <div id="suggest"></div>
+      <div id="chatVectors" hidden></div>
+      <p id="singleTurn" class="small">Up to 22 tokens per question. Each question gets a fresh order slip. The model sees only that slip. Earlier replies stay in your transcript.</p>
+      <div id="feedbackHost"></div>
+    </section>
+    <section class="stack" id="trace">
+      <div class="row" id="traceHeader" tabindex="-1">
+        <div class="stack">
+          <span class="tag" id="traceLabel"></span>
+          <p id="selectedPrompt"></p>
+          <p id="selectedText"></p>
+          <p id="unknown" hidden></p>
+        </div>
+        <button class="text" id="toHistory">See all replies ↓</button>
+      </div>
+      <div id="player"></div>
+    </section>
+    <section id="past" class="panel stack" tabindex="-1">
+      <div class="row"><h2>All replies</h2><button id="another">Ask a question ↑</button></div>
+      <p class="small">Replaying is like reading an old receipt. You see the predictions from that step. Send the question again to check what the model does now.</p>
+      <div id="history"></div>
+    </section>
+  </div>
+  <section id="experiments" class="stack" hidden>
+    <div class="row">
+      <h2>From vectors to answers</h2>
+      <div class="row start">
+        <button class="text" id="toVectors">Vector search ↓</button>
+        <button class="soft" id="toInference">Inference &amp; improvement ↓</button>
+      </div>
+    </div>
+    <div id="vectorHost" tabindex="-1"></div>
+    <div id="inferenceHost" tabindex="-1"></div>
+  </section>
+  <section id="documents" hidden>
+    <div id="documentHost" tabindex="-1"></div>
+  </section>
+</main>
+<footer>Local practice only · Your examples and model stay on this Mac. Reloading loses access to the run. The server discards idle models after 30 minutes.</footer>
+<script src="/journey.js"></script>
+<script src="/platform.js"></script>
+<template id="explorers"></template>
+<script>
+(() => {
+  const $ = id => document.getElementById(id)
+  const all = selector => [...document.querySelectorAll(selector)]
+  const shown = (id, yes) => { $(id).hidden = !yes }
+  const write = (id, words) => { $(id).textContent = words }
+  function node(tag, words, cls = '') {
+    const el = document.createElement(tag)
+    el.textContent = words
+    el.className = cls
+    return el
+  }
+  const pages = all('#route button')
+  const pictures = all('#loop button')
+  const signal = window.mountPlatform($('platform'),$('platformButton'))
+  const sample = [
+    ['Who keeps the light?', 'Mira'],
+    ['Which boat is red?', 'Moon'],
+    ['Which boat is blue?', 'Sun'],
+    ['What does Mira carry?', 'a brass bell']
+  ]
+  const fields = () => all('#rows .example')
+  const pieces = s => s.toLowerCase().replaceAll('café','cafe').match(/[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu) || []
+  const pairs = () => fields().map(row => {
+    const [q,a] = row.querySelectorAll('input')
+    return {prompt:q.value.trim(),answer:a.value.trim()}
+  })
+  let model, dispose, selected, tick, current, previous, page = 0, picture = 0
+  let busy = false, offline = false, scores = [], replies = [], reference
+  let vectors, inference, embeddingRows = []
+  let documents, returnPage = 0
+  const empty = []
+  const step = () => scores.at(-1)?.step || 0
+  const sections = [
+    ['Examples','write','Write practice cards','Pair a question with an answer'],
+    ['Random model','brew','Try the untuned machine','Check the first untrained guess'],
+    ['Teach','file','Lay out the practice cards','Train on all the examples'],
+    ['Chat','write','Take a new order','Ask without changing weights'],
+    ['Explore','search','Compare flavors','Compare word vectors and clues'],
+    ['Documents','cut','Cut a menu into recipe cards','Split a document into chunks']
+  ]
+  window.workshopBeat = event => {
+    if (event.page !== page || (busy && !(page === 3 && event.action === 'document'))) return
+    signal.beat?.({group:sections[page][0],...event})
+  }
+  function guide(i) {
+    const [group,scene,cafeTitle,labTitle] = sections[i]
+    window.workshopBeat({page:i,kind:'guide',group,scene,cafeTitle,labTitle,action:['examples','start','train','chat','explore','document'][i],phase:'visit'})
+  }
+  const corrections = new Set()
+  const feedback = window.mountFeedback?.($('contextHost'),$('feedbackHost'),{askInput:$('ask'),experiment,prepareExamples})
+  shown('singleTurn',!feedback)
+  if (feedback) $('ask').removeAttribute('maxlength')
+  const message = text => {
+    write('notice', text)
+    if (text) $('notice').focus()
+  }
+  function controls() {
+    $('slow').disabled = busy
+    for (const el of all('#editor input,#editor textarea,#editor button')) el.disabled = busy || !!model
+    $('add').disabled ||= fields().length >= 32
+    for (const id of ['add','sample','load','clear','launch']) shown(id, !model)
+    shown('locked', !!model)
+    shown('hero', !model && page === 0)
+    shown('workbar', !!model)
+    shown('openDocuments', !!documents && page !== 5)
+    shown('docBack', page === 5)
+    $('openDocuments').disabled = $('docBack').disabled = busy
+    documents?.update({page,model:!!model,busy,offline,step:step(),vocab:model?.vocab || empty,rows:embeddingRows})
+    pages.forEach((el,i) => {
+      el.disabled = busy || (!model && i > 0 && i !== 4)
+      if (i === page) el.setAttribute('aria-current','step')
+      else el.removeAttribute('aria-current')
+    })
+    for (const el of all('#edit,#choices button,#chatNow,#again,#another,#first,#latest,#history button,[data-explore]')) el.disabled = busy
+    for (const el of all('[data-steps]')) el.disabled = busy || offline || +el.dataset.steps + step() > 600
+    for (const el of all('#question input,#question button,#suggest button')) el.disabled = busy || offline
+    write('stepLabel', 'Step ' + step() + (corrections.has(step()) ? ' · Correction' : step() ? ' · Trained' : ' · Random weights'))
+    write('cap', step() + ' / 600')
+    $('play').disabled = $('scrub').disabled = busy || !step()
+    feedback?.update({step:step(),vocab:model?.vocab || empty,examples:model?.examples || empty,busy,offline})
+    if (page === 4) updateExplorers()
+  }
+  function tickets(box, tokens, ids, divider) {
+    box.replaceChildren()
+    tokens.forEach((token,i) => {
+      const kind = ids && ids[i] < 5 ? 'marker' : i >= divider ? 'answer' : ''
+      const tag = node('span',token,'ticket ' + kind)
+      tag.style.setProperty('--delay', Math.min(i,12) * 55 + 'ms')
+      if (ids) tag.append(node('small','ID ' + ids[i]))
+      box.append(tag)
+    })
+  }
+  function preview(notify = true, draft) {
+    const data = pairs()
+    const first = data[0]
+    if (notify) signal({phase:'preview',action:'start',count:data.filter(row => row.prompt && row.answer).length,
+      words:pieces(draft ?? [first.prompt,first.answer].join(' ')).slice(-3)})
+    const custom = first.prompt || first.answer
+    const [prompt,answer] = custom ? [first.prompt,first.answer] : sample[0]
+    const q = pieces(prompt), a = pieces(answer)
+    write('previewLabel',custom ? 'Example 01 · Preview' : 'Sample preview')
+    write('phrase',[prompt,answer].filter(Boolean).join(' → '))
+    tickets($('previewWords'),[...q,...a].slice(0,44),null,q.length)
+    write('previewNote',q.length > 22 || a.length > 22 ? 'Shorten this example. Each side can have at most 22 tokens.' :
+      'Cut an order slip into pieces. “Tea?” gives you two tokens, the word “tea” and the question mark. Green tiles show your answer.')
+  }
+  function renumber(notify = true) {
+    fields().forEach((row,i) => {
+      row.querySelector('.idx').textContent = String(i + 1).padStart(2,'0')
+      row.querySelector('button').setAttribute('aria-label','Remove example ' + (i+1))
+    })
+    write('total',fields().length + ' / 32')
+    controls()
+    preview(notify)
+  }
+  function addRows(rows,replace = false,notify = true) {
+    if (model || busy) return
+    message('')
+    if ((replace ? 0 : fields().length) + rows.length > 32) return message('There’s room for 32 examples. Remove some or import fewer rows.')
+    documentRows(false)
+    if (replace) $('rows').replaceChildren()
+    for (const [prompt,answer] of rows) {
+      const row = $('pair').content.firstElementChild.cloneNode(true)
+      const [q,a] = row.querySelectorAll('input')
+      q.value = prompt
+      a.value = answer
+      row.querySelector('button').onclick = () => {
+        if (fields().length === 1) return addRows([['','']],true)
+        row.remove()
+        renumber()
+      }
+      $('rows').append(row)
+    }
+    renumber(notify)
+    return true
+  }
+  const entered = () => pairs().some(p => p.prompt || p.answer)
+  function clearImport() {
+    $('bulk').value = $('file').value = ''
+    $('load').open = false
+  }
+  function documentRows(active) {
+    if (!active && $('docIntro').hidden) return
+    shown('docIntro',active)
+    shown('docTrain',active)
+    for (const row of fields()) {
+      const [first,next] = row.querySelectorAll('label')
+      first.firstChild.data = active ? 'Beginning' : 'Question'
+      next.firstChild.data = active ? 'Continuation' : 'Answer'
+    }
+  }
+  $('rows').oninput = event => preview(true,event.target.value)
+  $('ask').oninput = () => signal({phase:'preview',action:'chat',source:'document-search',words:pieces($('ask').value.slice(-240)).slice(-3)})
+  $('bulk').oninput = () => signal({phase:'preview',action:'start',count:pairs().filter(row => row.prompt && row.answer).length,
+    words:pieces($('bulk').value.slice(-240)).slice(-3)})
+  $('add').onclick = () => {
+    if (addRows([['','']])) fields().at(-1).querySelector('input').focus()
+  }
+  $('sample').onclick = () => {
+    if (!entered() || confirm('Replace the current examples with the lighthouse sample?')) addRows(sample,true)
+  }
+  $('clear').onclick = () => {
+    if ((entered() || $('bulk').value) && !confirm('Clear your examples and any pasted rows?')) return
+    clearImport()
+    addRows([['','']],true,false)
+    signal({phase:'reset',action:'reset'})
+  }
+  $('file').onchange = async e => {
+    const file = e.target.files[0]
+    if (!file) return
+    $('bulk').value = ''
+    if (file.size > 65536) return message('Choose a file up to 64 KB.')
+    try {
+      const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+      if ($('file').files[0] === file) {
+        $('bulk').value = text
+        $('bulk').dispatchEvent(new Event('input'))
+      }
+      message('')
+    } catch {
+      message('Use a plain UTF-8 text file.')
+    }
+  }
+  $('import').onclick = () => {
+    const rows = $('bulk').value.split(/\r?\n/).filter(s => s.trim()).map(s => s.split('\t').map(t => t.trim()))
+    if (!rows.length || rows.some(r => r.length !== 2 || r.some(v => !v || v.length > 240))) return message('Check that every row has a question and an answer separated by a single tab, each 1–240 characters.')
+    if (addRows(rows,!entered())) clearImport()
+  }
+  function release() {
+    if (!model) return
+    fetch('/api/personal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reset',session:model.session}),keepalive:true}).catch(() => {})
+  }
+  window.addEventListener('pagehide',e => { if (!e.persisted) release() })
+  async function request(action, data = {}, source, onEvent) {
+    const reset = action === 'reset'
+    const body = JSON.stringify({action,...data,...(model ? {session:model.session} : {}),...(!reset ? {slow:$('slow').checked} : {})})
+    const promptWords = pieces(data.prompt ?? reference?.prompt ?? '')
+    const words = []
+    function publish(event) {
+      const detail = {...event,action,source}
+      if (event.phase === 'forward') detail.words = promptWords.concat(words).slice(-3)
+      if (event.phase === 'tokens') {
+        if (action === 'start') {
+          const {prompt,answer} = data.examples[0]
+          detail.words = [...pieces(prompt),...pieces(answer)]
+        } else {
+          detail.words = promptWords
+          detail.ids = detail.words.map(word => {
+            const id = model.vocab.indexOf(word)
+            return id < 0 ? model.vocab.indexOf('<unk>') : id
+          })
+        }
+      }
+      signal(detail)
+      onEvent?.(detail)
+    }
+    if (!reset) publish({phase:'send',step:step(),count:fields().length,total:data.steps})
+    try {
+      const response = await fetch(reset ? '/api/personal' : '/api/personal/live',{method:'POST',headers:{'Content-Type':'application/json'},body,cache:'no-store'})
+      if (!response.ok) {
+        const result = await response.json()
+        throw Object.assign(new Error(result.error || 'The local server could not finish that request.'),{status:response.status})
+      }
+      if (reset) return await response.json()
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+      let pending = ''
+      while (true) {
+        const {value,done} = await reader.read()
+        const lines = (pending + (value || '')).split('\n')
+        pending = done ? '' : lines.pop()
+        for (const line of lines) {
+          if (!line.trim()) continue
+          const event = JSON.parse(line)
+          if (event.phase === 'error') throw Object.assign(new Error(event.error),{status:event.status})
+          if (event.phase === 'reply') {
+            const result = event.result
+            if (action === 'chat' && result.step !== step()) {
+              offline = true
+              throw new Error('The model changed during the request.')
+            }
+            if (action === 'correct' && (result.step !== data.step + 1 || result.history?.at(-1)?.step !== result.step ||
+                !result.probe || !result.embeddingRows || !Number.isFinite(result.feedback?.before) || !Number.isFinite(result.feedback?.after))) {
+              throw new Error('The correction returned an incomplete update.')
+            }
+            publish({...event,step:result.step,index:result.steps?.length})
+            return result
+          }
+          publish(event)
+          if (action === 'train') {
+            const frame = ['server','forward','loss','update'].indexOf(event.phase)
+            pictures.forEach((button,i) => button.classList.toggle('live',i === frame))
+          }
+          if (event.phase === 'token') {
+            words.push(event.token === '<eos>' ? '✓ End' : event.token)
+            write('live','Live reply · ' + words.join(' '))
+          }
+          if (event.phase === 'update') {
+            write('live',action === 'correct' ? 'Corrected once · Step ' + event.step : 'Live update · Step ' + event.step + ' of ' + (step() + data.steps))
+          }
+        }
+        if (done) throw new Error('The local server stopped before finishing its reply.')
+      }
+    } catch (error) {
+      if (!reset) {
+        const uncertain = (action === 'train' || action === 'correct') && !(error.status >= 400 && error.status < 500)
+        if (error.status === 410 || error.status === 409 || uncertain) offline = true
+        if (action === 'correct' && uncertain) error.message = 'The correction may have changed the weights. This run is paused. ' + error.message
+        publish({phase:'error',step:step(),status:error.status,error:error.message})
+      }
+      throw error
+    }
+  }
+  async function run(label, task, reset = false, progress) {
+    if (busy) return
+    busy = true
+    message('')
+    dispose?.()
+    dispose = null
+    shown('trace',false)
+    if (!reset) {
+      const anchor = progress || $(page === 4 ? 'inferenceProgress' : page === 3 ? 'question' : page === 2 ? 'trainbar' : 'launch')
+      if (progress) progress.before($('platform'))
+      anchor.after($('live'))
+      write('live',label)
+      if ($('platformButton').getAttribute('aria-expanded') === 'true') $('pf-panel').scrollIntoView({block:'start'})
+      else $('live').scrollIntoView({block:'nearest'})
+    }
+    write('status',label)
+    controls()
+    try {
+      await task()
+    } catch (error) {
+      message(error.message + (offline ? ' Use Reset & edit examples to build a new model. You can still replay these replies.' : ''))
+      return error
+    } finally {
+      busy = false
+      if (progress) {
+        $('notice').before($('platform'))
+        $('status').after($('live'))
+      }
+      shown('trace',true)
+      if (!reset && page > 0 && page < 4 && selected && !dispose) replay(selected)
+      write('status','')
+      write('live','')
+      controls()
+    }
+  }
+  function show(i, introduce = true) {
+    if (i === 4 && !inference) return
+    page = i
+    stop()
+    if (introduce) guide(i)
+    shown('data',i === 0)
+    shown('work',i > 0 && i < 4)
+    shown('experiments',i === 4)
+    shown('documents',i === 5)
+    shown('random',i === 1)
+    shown('teach',i === 2)
+    shown('compare',i === 1 || i === 2)
+    shown('choices',i === 1)
+    shown('chat',i === 3)
+    if (i === 0 || i >= 4) {
+      dispose?.()
+      dispose = null
+    } else {
+      const baseline = i === 1 || !step()
+      compare(baseline)
+      replay(i === 1 ? replies[0] : i === 2 ? latest() : replies.at(-1))
+    }
+    controls()
+    window.scrollTo(0,0)
+  }
+  function updateExplorers() {
+    const state = {step:step(),vocab:model?.vocab || empty,rows:embeddingRows,initial:model?.embeddingRows || empty,
+      examples:model?.examples || empty,busy,offline}
+    vectors.update(state)
+    inference.update(state)
+  }
+  function loadExample(dataset) {
+    if (busy || model) return
+    if ((entered() || $('bulk').value) && !confirm('Replace your current examples and pasted text with the practice set?')) return
+    clearImport()
+    addRows(dataset.map(({prompt,answer}) => [prompt,answer]),true)
+    show(0,false)
+  }
+  async function comparePrompts(prompts,onReply) {
+    if (busy || offline || !model || page !== 4) throw new Error('Open an available model to compare prompts.')
+    if (!Array.isArray(prompts) || prompts.length < 1 || prompts.length > 3 ||
+        prompts.some(p => typeof p !== 'string' || !p.trim() || p.length > 240)) throw new Error('Use one to three short questions.')
+    const questions = [...prompts]
+    const results = []
+    const error = await run('Comparing questions with fixed weights…', async () => {
+      for (const [index,prompt] of questions.entries()) {
+        write('live','Question ' + (index+1) + ' of ' + questions.length + ' · ' + prompt)
+        const data = await request('chat',{prompt},'ask')
+        capture(prompt,data)
+        results.push(data)
+        onReply?.(data,index)
+      }
+    })
+    if (error) throw error
+    return results
+  }
+  async function experiment({prompt,clue,answer,teach,step:expected},onEvent) {
+    if (busy || offline || !model || page !== 3) throw new Error('Open an available model in Chat first.')
+    if (expected !== step()) throw new Error('The model has changed. Ask again before comparing.')
+    if (teach === true && step() >= 600) throw new Error('Training limit reached. Start a new model to correct it.')
+    const result = {withClue:null,step:expected}
+    const notify = stage => event => onEvent?.({...event,stage})
+    async function ask(stage,text,source,label) {
+      write('live',label + ' · ' + text)
+      const data = await request('chat',{prompt:text},source,notify(stage))
+      capture(text,data,stage === 'after' && text === reference.prompt,label)
+      result[stage] = data
+    }
+    const error = await run('Checking the question alone…',async () => {
+      await ask('before',prompt,'before','Question alone')
+      if (teach === true) {
+        write('live','Measuring the corrected answer and adjusting the weights once…')
+        const change = await request('correct',{prompt,answer,step:expected},'correct',notify('correct'))
+        corrections.add(change.step)
+        applyUpdate(change)
+        result.step = change.step
+        result.feedback = change.feedback
+        try {
+          await ask('after',prompt,'afterCorrection','After correction')
+        } catch (error) {
+          throw new Error('The correction took effect at step ' + change.step + '. Only the recheck failed. ' + error.message)
+        }
+      } else {
+        await ask('withClue',clue + ' ' + prompt,'withClue','With clue')
+        await ask('after',prompt,'withoutClue','Clue removed')
+      }
+      replay(replies.at(-1))
+    },false,$('correctionProgress'))
+    if (error) throw error
+    return result
+  }
+  function compare(baseline) {
+    const ready = latest().data.step === step()
+    write('afterLabel',baseline ? 'Your example' : 'After · step ' + step())
+    write('learned',baseline ? reference.answer : ready ? answer(latest().data) : 'No reply at this step yet. Ask this question alone in Chat.')
+    shown('latest',!baseline && ready)
+    write('correct',baseline ? '' : 'Your example → ' + reference.answer)
+    write('tip',baseline ? 'Check the very first piece. Did the model guess it before any practice?' :
+      ready ? 'A barista can memorize a regular’s order. Try asking the same thing in different words in Chat, then try an unfamiliar question.' : '')
+  }
+  pages.forEach((el,i) => { el.onclick = () => show(i) })
+  if (feedback && window.DocumentCore && window.mountDocuments) {
+    documents = window.mountDocuments($('documentHost'),{
+      feedback,ask:$('ask'),chatHost:$('chatVectors'),
+      slow:() => $('slow').checked,
+      signal(event) {
+        if (event.phase === 'chunk' || event.phase === 'clear') feedback.detach()
+        if ((page === 5 && !busy) || (page === 3 && event.chat)) signal(event)
+      },
+      stage(rows) {
+        if (busy || model || page !== 5 || !rows.length || rows.length > 32) return false
+        if ((entered() || $('bulk').value) && !confirm('Replace the examples and pasted text with the selected document lessons?')) return false
+        clearImport()
+        addRows(rows.map(({prompt,answer}) => [prompt,answer]),true,false)
+        documentRows(true)
+        show(0,false)
+        preview()
+        $('docIntro').scrollIntoView({block:'nearest'})
+        return true
+      },
+      chat(draft) {
+        if (busy || offline || !model || page !== 5) return false
+        if ($('ask').value.trim() && !confirm('Replace your unsent chat draft with the selected passage and question?')) return false
+        feedback.attach(draft)
+        show(3,false)
+        window.workshopBeat({page:3,scene:'file',kind:'live',action:'document',phase:'attach',words:pieces(draft.prompt),
+          cafeTitle:'Clip the recipe to the order',labTitle:'Use this passage in the question'})
+        $('ask').focus()
+        return true
+      }
+    })
+    $('openDocuments').onclick = () => {
+      returnPage = page
+      write('docBack','← Back to ' + ['examples','random model','training','chat','explore'][page])
+      show(5)
+      $('documentHost').focus({preventScroll:true})
+    }
+    $('docBack').onclick = () => show(returnPage)
+  }
+  if (window.mountInference && window.mountVectors) {
+    const visit = i => { if (!busy) show(model ? i : 0) }
+    const jump = id => {
+      $(id).focus({preventScroll:true})
+      $(id).scrollIntoView({block:'start'})
+    }
+    $('toVectors').onclick = () => { guide(4); jump('vectorHost') }
+    $('toInference').onclick = () => {
+      window.workshopBeat({page:4,kind:'guide',action:'explore',phase:'inference',scene:'brew',
+        cafeTitle:'Try a note on the order',labTitle:'Compare prompts with fixed weights'})
+      jump('inferenceHost')
+    }
+    inference = window.mountInference($('inferenceHost'),{
+      compare:comparePrompts, loadExample, goData:()=>visit(0), goTeach:()=>visit(2), goChat:()=>visit(3)
+    })
+    vectors = window.mountVectors($('vectorHost'),{useClue(text) {
+      if (busy || page !== 4) return
+      jump('inferenceHost')
+      inference.setClue(text)
+    }})
+    for (const button of all('[data-explore]')) {
+      button.hidden = false
+      button.onclick = () => show(4)
+    }
+  }
+  $('inspect').onclick = $('again').onclick = () => show(2)
+  $('chatNow').onclick = $('chatEarly').onclick = $('another').onclick = () => {
+    show(3)
+    $('ask').focus({preventScroll:true})
+  }
+  $('edit').onclick = async () => {
+    if (busy || !confirm('Discard the model and its replies? Your examples will stay here for editing.')) return
+    message(await resetModel())
+  }
+  async function prepareExamples({prompt,answer}) {
+    if (busy || !model || page !== 3) throw new Error('Open a model in Chat to edit its examples.')
+    const rows = model.examples.map(pair => [pair.prompt,pair.answer])
+    const key = pieces(prompt).join(' ')
+    const index = rows.findIndex(([question]) => pieces(question).join(' ') === key)
+    if (index < 0 && rows.length >= 32) throw new Error('All 32 rows are in use. Copy this correction, then reset and edit a row yourself.')
+    if (index < 0) rows.push([prompt,answer])
+    else rows[index][1] = answer
+    if (new Set(rows.flat().flatMap(pieces)).size + 5 > 512) throw new Error('This would exceed 512 vocabulary entries. Try fewer different words.')
+    const change = index < 0 ? 'Add an example' : 'Replace the answer in row ' + (index + 1)
+    if (!confirm(change + ' and discard this model, its corrections and all replies? You can edit the examples before building again.')) return false
+    const warning = await resetModel()
+    addRows(rows,true)
+    fields().at(index).querySelectorAll('input')[1].focus()
+    message(warning)
+    return true
+  }
+  async function resetModel() {
+    let warning = ''
+    await run('Removing this model…',async () => {
+      try {
+        await request('reset')
+      } catch (error) {
+        if (error.status !== 410) warning = 'This tab forgot the run. The local server could not confirm deletion. Idle models expire after 30 minutes.'
+      }
+    },true)
+    signal({phase:'reset',action:'reset'})
+    model = previous = current = reference = selected = null
+    scores = []
+    replies = []
+    corrections.clear()
+    embeddingRows = []
+    vectors?.reset()
+    inference?.reset()
+    offline = false
+    $('ask').value = ''
+    feedback?.reset()
+    documentRows(false)
+    $('batch').open = false
+    for (const id of ['history','player','suggest','ids','strips','traceLabel','selectedText','selectedPrompt','unknown',
+      'original','wild','learned','correct','probeTitle','guess','target','chanceLabel','explain']) $(id).replaceChildren()
+    show(0,false)
+    return warning
+  }
+  $('editor').onsubmit = async e => {
+    e.preventDefault()
+    if (model || busy) return
+    if ($('bulk').value.trim()) return message('Choose “Add rows to examples” to use your pasted text, or clear it first.')
+    const examples = pairs()
+    if (examples.some(p => !p.prompt || !p.answer)) return message('Finish each pair or remove its row.')
+    const trainNow = e.submitter === $('docTrain') && !$('docTrain').hidden
+    const error = await run('Creating random weights and checking the first prediction…', async () => {
+      model = await request('start',{examples})
+      let first
+      try {
+        first = await request('chat',{prompt:examples[0].prompt},'first')
+      } catch (error) {
+        release()
+        model = null
+        offline = false
+        throw error
+      }
+      reference = examples[0]
+      model.examples = examples
+      embeddingRows = model.embeddingRows || []
+      scores = [{step:0,loss:model.loss}]
+      current = model.probe
+      write('summary',examples.length + (examples.length === 1 ? ' example' : ' examples') + ' · ' + model.vocab.length + ' token IDs')
+      write('intro','Imagine an espresso machine with its dials set at random. This model starts with ' + model.parameters.toLocaleString() + ' adjustable numbers called parameters. Step 0 shows what it guesses before you tune them.')
+      const {tokens,ids} = model.example
+      tickets($('ids'),tokens,ids,tokens.indexOf('<answer>')+1)
+      write('original',reference.prompt)
+      write('wild',answer(first))
+      $('suggest').replaceChildren()
+      for (const {prompt} of examples) {
+        const btn = node('button',prompt)
+        btn.onclick = () => { $('ask').value = prompt; $('ask').dispatchEvent(new Event('input')); $('ask').focus() }
+        $('suggest').append(btn)
+      }
+      capture(reference.prompt,first,true)
+      picture = 0
+      lesson()
+      draw()
+      show(trainNow ? 2 : 1)
+    })
+    if (!error && trainNow) train(5)
+  }
+  function lesson() {
+    write('probeTitle',reference.prompt)
+    write('guess',current.guess)
+    write('target',current.target)
+    write('chanceLabel','Probability assigned to “' + current.target + '” as the first token')
+    const direction = !previous ? 'Predict what will happen to the green bar. Adjust once to test your idea.' :
+      current.probability > previous.probability ? 'The target gained ground. Did the top guess change too?' :
+      current.probability < previous.probability ? 'The target’s probability fell. One update tries to help many guesses at once.' :
+      'The target’s probability held steady. Compare training loss across all examples.'
+    const source = corrections.has(step()) ? 'Chat adjusted the weights once. This panel still checks your original first example. ' : ''
+    write('observe',source + (step() === 600 ? 'Training limit reached. Try a new question in Chat.' : direction))
+    $('strips').replaceChildren()
+    for (const result of [previous,current].filter(Boolean)) {
+      const row = node('article','')
+      const percent = result.probability * 100
+      const label = node('div','','row')
+      label.append(node('span','Step ' + (result === current ? step() : result.step) + ' · Top choice “' + result.guess + '”'),node('strong','Target ' + (percent < .01 ? '<0.01%' : percent.toFixed(2) + '%')))
+      const track = node('div','','chance')
+      const fill = node('div','')
+      fill.style.width = percent + '%'
+      track.append(fill)
+      row.append(label,track)
+      $('strips').append(row)
+    }
+    explain(picture)
+  }
+  function explain(i) {
+    picture = i
+    pictures.forEach((el,j) => el.setAttribute('aria-pressed',j === i))
+    write('explain',[
+      'Lay out the practice cards together. That stack is one batch. The first card starts with “' + reference.prompt + '”. Each position can see its own card up to that point.',
+      'Cover the next word, guess, then uncover the correct word before guessing again. Training uses the correct text so far across both sides of each card. Right now the model would start the answer with “' + current.guess + '”.',
+      'Putting only 1% on the right word costs more points than giving it 40%. Your answer starts with “' + current.target + '”. The less chance the model gives the right pieces, the bigger the average penalty, called loss.',
+      'If coffee tastes bitter, which dial could help? Working backward gives a gradient for each setting, a clue to how a small turn would affect loss. An optimizer uses those clues to adjust the weights when you train.'
+    ][i])
+  }
+  pictures.forEach((button,i) => {
+    button.onclick = () => {
+      explain(i)
+      window.workshopBeat({page:2,kind:'guide',action:'train',phase:['batch','forward','loss','update'][i],
+        scene:['file','brew','score','adjust'][i],step:step(),words:pieces(reference.prompt),
+        token:i === 1 ? current.guess : i === 2 ? current.target : undefined,
+        cafeTitle:['Lay out the recipe cards','Guess the next ingredient','Taste and check','Find the dial to turn'][i],
+        labTitle:['Use all examples together','First guess · '+current.guess,'Target · '+current.target,'Use errors to adjust weights'][i]})
+    }
+  })
+  function stop() {
+    clearInterval(tick)
+    tick = null
+    write('play','Replay')
+    pictures.forEach(button => button.classList.remove('live'))
+  }
+  function draw(index = step()) {
+    const high = Math.max(...scores.map(s => s.loss),.001)
+    const points = scores.map(({step:n,loss}) => [8 + 344 * n / Math.max(step(),1),80 - 72 * loss / high])
+    $('curve').setAttribute('d','M' + points.slice(0,index + 1).join(' L'))
+    $('playhead').setAttribute('cx',points[index][0])
+    $('playhead').setAttribute('cy',points[index][1])
+    $('scrub').max = step()
+    $('scrub').value = index
+    write('position','Step ' + index + (corrections.has(index) ? ' · Correction' : '') + ' · ' + scores[index].loss.toFixed(3))
+  }
+  function reviewStep(index) {
+    draw(index)
+    window.workshopBeat({page:2,kind:'replay',scene:'score',phase:'loss',action:corrections.has(index)?'correct':'train',
+      group:corrections.has(index)?'Correction':'Teach',source:'curve',follow:!!tick,step:index,loss:scores[index].loss,
+      cafeTitle:'Read the tasting notes',labTitle:'Recorded loss · '+scores[index].loss.toFixed(3)})
+  }
+  $('scrub').oninput = e => { stop(); reviewStep(+e.target.value) }
+  $('play').onclick = () => {
+    if (tick) return stop()
+    let index = 0
+    reviewStep(0)
+    write('play','Pause')
+    tick = setInterval(() => {
+      reviewStep(++index)
+      if (index >= step()) stop()
+    }, Math.max(25,Math.min(850,4000 / step())))
+  }
+  function applyUpdate(data) {
+    previous = {...current,step:step()}
+    current = data.probe
+    embeddingRows = data.embeddingRows || []
+    scores = data.history
+    lesson()
+    draw()
+    controls()
+  }
+  for (const btn of all('[data-steps]')) btn.onclick = () => train(+btn.dataset.steps)
+  function train(steps) {
+    if (busy || !model || offline || page !== 2 || steps + step() > 600) return
+    run('Applying ' + steps + (steps === 1 ? ' update' : ' updates') + ' to this model…',async () => {
+      stop()
+      let data
+      try {
+        data = await request('train',{steps})
+      } finally {
+        stop()
+      }
+      applyUpdate(data)
+      shown('latest',false)
+      write('afterLabel','After · step ' + step())
+      write('learned','Checking the same question…')
+      write('live','Checking the same question after step ' + step() + '…')
+      try {
+        const reply = await request('chat',{prompt:reference.prompt},'check')
+        capture(reference.prompt,reply,true)
+        replay(latest())
+      } finally {
+        compare(false)
+      }
+    })
+  }
+  function answer(data) {
+    return data.text || '(The model stopped immediately.)'
+  }
+  const latest = () => replies.findLast(item => item.check)
+  function capture(prompt,data,check = false,label = '') {
+    const row = node('article','')
+    const button = node('button','▶ Replay')
+    const item = {prompt,data,button,check,label}
+    button.onclick = () => replay(item,true)
+    row.append(node('span','Step ' + data.step + (label ? ' · ' + label : ''),'tag'),node('p',prompt),node('p',answer(data)),button)
+    $('history').prepend(row)
+    replies.push(item)
+  }
+  function replay(item,focus = false) {
+    dispose?.()
+    selected = item
+    shown('trace',true)
+    const {prompt,data} = item
+    const age = page === 2 && data.step !== step() ? ' · current model at step ' + step() : ''
+    write('traceLabel',(item.label || 'Recorded answer') + ' · step ' + data.step + age)
+    write('selectedPrompt',prompt)
+    write('selectedText',answer(data))
+    shown('unknown',!!data.unknown.length)
+    write('unknown','These pieces were missing from your examples and became <unk> → ' + data.unknown.join(', '))
+    for (const entry of replies) entry.button.setAttribute('aria-pressed',entry === item)
+    dispose = window.showJourney($('player'),data,{page,focus})
+    if (focus) {
+      $('traceHeader').focus({preventScroll:true})
+      $('traceHeader').scrollIntoView({block:'start'})
+    }
+  }
+  $('first').onclick = () => replay(replies[0],true)
+  $('latest').onclick = () => replay(latest(),true)
+  $('toHistory').onclick = () => { $('past').focus(); $('past').scrollIntoView() }
+  $('question').onsubmit = e => {
+    e.preventDefault()
+    const question = $('ask').value.trim()
+    if (busy || offline || !question || !model || !$('ask').reportValidity()) return
+    run('Building an answer one token at a time…', async () => {
+      await documents?.beforeSend?.()
+      const prompt = feedback ? feedback.prompt(question) : question
+      const citation = feedback?.source()
+      const source = citation ? 'document' : prompt === question ? 'ask' : 'history'
+      const data = await request('chat',{prompt},source)
+      capture(prompt,data,prompt === reference.prompt,citation || (source === 'history' ? 'With chat history' : ''))
+      $('ask').value = ''
+      feedback?.record({question,prompt,data})
+      const keepMap = documents?.sent?.(citation)
+      replay(replies.at(-1))
+      $(keepMap ? 'question' : 'chat').scrollIntoView({block:'start'})
+    }).then(() => $('ask').focus({preventScroll:true}))
+  }
+  addRows([['','']],false,false)
+  if (location.hash === '#explore') show(4)
+  if (location.hash === '#documents' && documents) $('openDocuments').click()
+})()
+</script>
+</body>
+</html>

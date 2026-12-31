@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Tiny Transformer · A hands-on field guide</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f5;--ink:#152e37;--muted:#486068;--card:white;--rule:#c6d4d1;--line:#879c9e;--blue:#144f9f;--sky:#e7f0ff;--jade:#00664f;--mint:#d8f4e9;--warm:#91390e;--peach:#ffead8;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--serif:Georgia,"Times New Roman",serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#101d23;--card:#192a32;--ink:#f4f4eb;--muted:#b6c8d0;--rule:#405961;--line:#788f99;--blue:#a3caff;--sky:#223f62;--jade:#91e7c7;--mint:#114637;--warm:#ffbc90;--peach:#522e21}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.57 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+body>*{width:min(1080px,100% - clamp(32px,9vw,112px));margin:auto}
+h1,h2,h3,p,figure,ol,pre{margin:0}
+h1,h2,.brand,.number{font:400 1em/1.05 var(--serif);letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(44px,6.4vw,78px);margin:10px 0 14px}
+h1 em{color:var(--blue)}
+h2{font-size:clamp(33px,3.65vw,46px)}
+h3{font-size:19px;line-height:1.3}
+p{max-width:69ch}
+code,pre,.tag,output,.digits,.token,.result,svg text{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{font-size:.92em}
+pre{padding:16px;background:#152f37;color:#f4fcf5;border-radius:9px;white-space:pre-wrap;font-size:14px;line-height:1.7}
+.tag{color:var(--blue);font-size:12px;font-weight:650;letter-spacing:.085em;text-transform:uppercase}
+.small,small,figcaption,footer,td,th{font-size:14px;color:var(--muted);line-height:1.5}
+a{color:var(--blue);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+input,button,select,textarea{accent-color:var(--blue);font:inherit;color:inherit;max-width:100%;min-width:0}
+select,button,textarea{padding:9px 12px;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
+select,button,summary,input[type=range]{cursor:pointer}
+button{font-size:15px;font-weight:600}
+button:hover,select:hover{border-color:var(--blue);color:var(--blue)}
+button.primary{background:var(--blue);color:var(--card);border-color:var(--blue);padding:12px 20px}
+button.primary:hover{background:var(--ink);border-color:var(--ink)}
+button:disabled{opacity:.65;cursor:default}
+textarea{display:block;width:100%;font:16px/1.55 var(--mono);resize:vertical;min-height:78px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+.start{justify-content:flex-start;gap:8px}
+.stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+header{padding:18px 0;border-bottom:1px solid var(--rule)}
+.brand{font-size:21px;font-weight:bold}
+.brand svg{height:29px;vertical-align:middle;color:var(--blue);margin-right:8px}
+header nav{font-size:15px}
+header a,aside a{text-decoration:none}
+header a:hover,aside a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:clamp(20px,3vw,32px) 0}
+.hero p:not(.tag){font-size:18px;max-width:58ch}
+.stamp{background:#173b43;color:#fffdf3;min-width:225px;padding:19px 23px;border-radius:6px 6px 26px 6px;box-shadow:5px 5px 0 var(--rule)}
+.stamp .tag{color:#bbeadc}
+.stamp .number{font-size:34px;margin:10px 0 6px;display:block}
+.stamp small{color:#ffe5c5}
+.studio{font-size:15px;display:inline-flex;align-items:center;padding:10px 14px;border-radius:8px;background:var(--jade);color:var(--card);margin-top:16px;text-decoration:none;font-weight:650}
+.studio:hover{text-decoration:underline}
+#play,#ask{gap:12px}
+#play p{max-width:none}
+.runs a{padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:15px;text-decoration:none}
+.runs a[aria-current]{background:var(--blue);color:var(--card);border-color:var(--blue)}
+.panel,figure{border:1px solid var(--rule);border-radius:15px;background:var(--card);padding:clamp(16px,2.5vw,28px)}
+.panel{box-shadow:0 4px 0 color-mix(in srgb,var(--rule) 48%,transparent)}
+.panel h2{font-size:29px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.75fr) auto;gap:14px 24px;align-items:center}
+.controls input{width:100%;margin:0}
+.controls .row{gap:8px}
+.controls button:not(.primary){font-size:14px;padding:7px 11px}
+.answer{padding:18px;background:var(--sky);border-radius:10px;gap:11px;align-content:start}
+.answer:last-child{background:var(--mint)}
+.answer:last-child .tag{color:var(--jade)}
+.result{font-size:16px;line-height:1.5}
+.answer select{font-size:15px;width:100%;background:var(--card)}
+.odds{display:grid;gap:6px 10px;grid-template-columns:minmax(6ch,.7fr) 1fr auto;font:14px/1.4 var(--mono);align-items:center}
+.track{border-radius:20px;height:8px;overflow:hidden;background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.track span{display:block;height:100%;background:var(--blue)}
+.answer:last-child .track span{background:var(--jade)}
+.tokens{gap:4px}
+.token{padding:4px 7px;border-radius:6px;background:var(--sky);color:var(--blue);font-size:14px}
+.token.unknown,.warning{color:var(--warm);background:var(--peach)}
+.token.special{color:var(--jade);background:var(--mint)}
+.notice{padding:12px 15px;border-radius:8px}
+.read{display:grid;grid-template-columns:22% minmax(0,1fr);gap:6%;align-items:start;margin-top:44px;border-top:1px solid var(--rule)}
+aside{position:sticky;top:var(--cafe-offset,0px);padding:36px 0;max-height:calc(100vh - var(--cafe-offset,0px));overflow:auto}
+aside nav{display:grid;margin:12px 0 22px}
+aside a{line-height:1.25;padding:13px 8px;border-left:2px solid var(--rule);font-size:15px;color:var(--muted)}
+aside a[aria-current]{background:var(--sky);border-color:var(--blue);color:var(--blue);font-weight:600}
+aside span{font:13px var(--mono);margin-right:10px}
+article section.stack{gap:20px;padding:36px 0 44px;border-bottom:1px solid var(--rule)}
+article :last-child:is(section){border-bottom:none}
+.note{border-left:3px solid var(--jade);padding:6px 0 6px 18px}
+.flow{display:flex;align-items:stretch;gap:6px}
+.flow>div{flex:1;min-width:0;display:grid;align-content:center;gap:4px;text-align:center;padding:14px 8px;background:var(--sky);border-radius:9px;font-size:16px}
+.flow>div:last-child{background:var(--mint)}
+.flow i{display:grid;align-items:center;font:22px var(--serif);color:var(--muted)}
+.number{font-size:31px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--rule);text-align:right;padding:7px 4px}
+th:first-child{text-align:left}
+th{font-weight:600;color:var(--ink)}
+.mask{border-collapse:separate;border-spacing:4px;table-layout:fixed}
+.mask td,.mask th{padding:6px 2px;text-align:center;border:0;border-radius:4px;font:14px var(--mono)}
+.mask td{background:var(--paper);color:var(--muted)}
+.mask td.see{background:var(--mint);color:var(--jade)}
+.mask .now td.see{background:var(--jade);color:var(--card)}
+.series{display:inline-flex;align-items:center;gap:8px}
+.series::before{content:"";width:22px;border-top:3px solid var(--blue)}
+.series.val::before{border-top:3px dashed var(--jade)}
+#loss{display:block;width:100%;height:225px}
+#loss text{font-size:12px;fill:var(--muted)}
+summary{color:var(--blue);font-weight:600}
+details[open] summary{margin-bottom:12px}
+li+li{margin-top:10px}
+footer{border-top:1px solid var(--rule);padding:26px 0 45px}
+@media(max-width:895px){
+ .read{display:block}
+ aside{position:static;padding:25px 0 0;max-height:none;overflow:visible}
+ aside nav{display:flex;flex-wrap:wrap;gap:4px}
+ aside a{border:1px solid var(--rule);border-radius:6px}
+ .hero{grid-template-columns:1fr;gap:16px}
+ .stamp{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap;padding:12px 16px;box-shadow:none}
+ .stamp .number{font-size:23px;margin:0}
+ .controls{grid-template-columns:1fr auto}
+ .controls .start{grid-column:1/-1}
+}
+@media(max-width:640px){
+ .pair,.controls{grid-template-columns:minmax(0,1fr)}
+ .answer{padding:14px}
+ .flow{flex-direction:column;gap:4px}
+ .flow>div{text-align:left;padding:12px 14px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px}
+ .flow i{display:block;transform:rotate(90deg);width:22px;margin:auto;line-height:20px}
+ .mask{border-spacing:2px}
+ .mask td,.mask th,td,th{font-size:12px}
+ .hero p:not(.tag){font-size:16px}
+ .read{margin-top:32px}
+ .odds{font-size:13px}
+ header nav{width:100%}
+}
+</style>
+</head>
+<body id="top">
+<header class="row">
+  <div class="brand"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 14h21v5a10.5 10.5 0 0 1-21 0zM24 15h3a4 4 0 0 1 0 8h-4M1 31h27M10 10c-4-4 4-4 0-8M17 10c-4-4 4-4 0-8"/></svg>Field guide · Lab 01</div>
+  <nav class="row" aria-label="Shortcuts"><a href="#play">Try it</a><a href="#lessons">Walkthrough</a><a href="#host">Run it</a><a href="#apply">Check it</a></nav>
+</header>
+<main>
+  <div class="hero">
+    <div>
+      <p class="tag">Language modeling &nbsp; / &nbsp; Apple silicon</p>
+      <h1>A tiny <em>Transformer</em></h1>
+      <p>The café has new hours. Can a trainee pass them on? Explore how a tiny network learns from fictional notices and color votes. Train it on your Mac to compare its guesses before and after practice.</p>
+      <a class="studio" href="studio">▶&nbsp; Open the animation studio →</a>
+      <a class="studio" href="/new">Start from scratch →</a>
+    </div>
+    <div class="stamp" role="status"><span class="tag" id="runStatus">Checking local run</span><span class="number" id="count">—</span><small id="summary">Waiting for the training report</small></div>
+  </div>
+  <noscript>Enable JavaScript to use the local model and see the training results.</noscript>
+  <div id="fieldCafe"></div>
+  <section class="panel stack" id="play" aria-labelledby="playHeading">
+    <div class="row"><h2 id="playHeading">Try a sentence</h2>
+      <nav class="runs row start" data-target="#play" aria-label="Choose a saved training run" hidden></nav>
+    </div>
+    <div id="firstRun" class="stack" hidden>
+      <p>To compare two versions of the café model here, <a href="#host">save your first run with <code>train.py</code></a> and restart the server. This workshop comes without trained weights.</p>
+      <p class="note">Ready to experiment now? <a href="/new">Teach your own model</a> or <a href="studio">practice with café notices</a>. Both start with random weights and run in memory.</p>
+    </div>
+    <form class="stack" id="ask" hidden>
+      <div><label for="prompt"><strong>Your prompt</strong></label>
+        <p class="small" id="help">Your prompt is an order slip for one reply. Change 8 to 3. Fictional data only. Each word, number or punctuation mark uses one of 22 spaces (tokens).</p>
+      </div>
+      <textarea id="prompt" rows="2" maxlength="240" aria-describedby="help" required spellcheck="false" autocomplete="off">notice says 8 pm . when does the cafe close ?</textarea>
+      <div class="controls">
+        <div class="row start">
+          <button type="button" data-prompt="notice says 8 pm . when does the cafe close ?">Café hours</button>
+          <button type="button" data-prompt="when does the cafe close ?">No notice</button>
+          <button type="button" data-prompt="option blue has 2 of 3 votes . summarize .">Votes</button>
+          <button type="button" data-prompt="which planet has rings ?">Out of scope</button>
+        </div>
+        <div><div class="row"><label for="heat">Temperature</label><output id="degrees" for="heat">0.0</output></div><input id="heat" type="range" min="0" max="1.5" step="0.1" value="0" aria-describedby="sampling"></div>
+        <button class="primary" id="run">Compare both →</button>
+      </div>
+    </form>
+    <p class="small" id="sampling" hidden>Imagine a raffle for the next word. At zero the favorite always wins. Turn up temperature to give long shots a better chance. Try the same prompt twice.</p>
+    <div id="feedback" role="status" class="small" aria-live="polite">Waiting for the local model…</div>
+    <div class="stack" id="predictions" hidden>
+      <div class="row start tokens" id="promptTokens" aria-label="Input tokens"></div>
+      <p class="warning notice small" id="unknown" hidden></p>
+      <div class="pair" id="answers"></div>
+      <p class="small">Pick a step to see the three likeliest tokens just before that choice. At zero the bars show the original model probabilities. Above zero they include the temperature adjustment. A high percentage can still accompany a wrong fact.</p>
+    </div>
+  </section>
+  <div class="read" id="lessons">
+    <aside>
+      <p class="tag">Six steps to explore</p>
+      <nav aria-label="Lessons">
+        <a href="#data"><span>01</span>Make examples</a>
+        <a href="#network"><span>02</span>Build a network</a>
+        <a href="#train"><span>03</span>Train the weights</a>
+        <a href="#test"><span>04</span>Test the model</a>
+        <a href="#host"><span>05</span>Host it locally</a>
+        <a href="#apply"><span>06</span>Check the answer</a>
+      </nav>
+      <a href="#play">↑ Back to the playground</a>
+      <a href="studio">▶ Animation studio</a>
+    </aside>
+    <article>
+      <section class="stack" id="data">
+        <p class="tag">01 &nbsp; / &nbsp; Data</p>
+        <h2>Make a small world.</h2>
+        <p>Make a stack of practice cards. Put a notice and a question on the front, the correct reply on the back. Here a program varies the words, hours and vote counts. We can check each answer.</p>
+        <figure class="stack">
+          <h3>One practice sentence</h3>
+          <div class="row start tokens" id="example"></div>
+          <figcaption>Read one card left to right. <code>&lt;bos&gt;</code> starts the line, <code>&lt;answer&gt;</code> marks the flip to the answer and <code>&lt;eos&gt;</code> means stop.</figcaption>
+        </figure>
+        <p>Think of cutting the card into word tiles. This <strong>tokenizer</strong> makes one tile per word or punctuation mark. It uses lowercase, converts “café” to “cafe” and assigns each piece an ID.<span id="vocabSize" hidden> The vocabulary has <b data-value="vocab">—</b> tokens, including the special markers.</span></p>
+        <figure class="stack">
+          <h3>Three separate sets</h3>
+          <div class="flow">
+            <div><b>Train</b><span class="number" data-value="train_examples">408</span><small>Change weights</small></div>
+            <div><b>Validate</b><span class="number" data-value="val_examples">51</span><small>Watch progress</small></div>
+            <div><b>Test</b><span class="number" data-value="test_examples">51</span><small>Grade the result</small></div>
+          </div>
+          <figcaption>Sort the cards into three piles. Practice with one, take quizzes from another and seal the last pile until the final exam. The counts show how the café and vote examples are split.</figcaption>
+        </figure>
+        <p>For the café we split by the combination of notice, hour and question. The exact “8 pm” playground example stays out of training, though 8 appears in other sentences. For votes, we keep all phrasings of a color and count together.</p>
+        <p class="note"><b>Try it.</b> With a saved run, pick “Out of scope” in the playground. The model replaces unfamiliar tokens with the same <code>&lt;unk&gt;</code> marker. Then pick “No notice”. Every word is familiar, yet no closing time is supplied. Any specific hour is a guess.</p>
+      </section>
+      <section class="stack" id="network">
+        <p class="tag">02 &nbsp; / &nbsp; Architecture</p>
+        <h2>Let each word look back.</h2>
+        <p>On a café slip, “8” could mean eight drinks or 8 pm. The words around it matter. A <strong>Transformer</strong> learns links between pieces of text by adjusting numbers called <strong>weights</strong>. Here the weights start at random values.</p>
+        <figure class="stack">
+          <div class="flow"><div><b>Token ID</b><small>Look up “8”</small></div><i aria-hidden="true">→</i><div><b>Embedding</b><small><span data-value="width">64</span> numbers</small></div><i aria-hidden="true">→</i><div><b><span data-value="layers">2</span> blocks</b><small>Mix context</small></div><i aria-hidden="true">→</i><div><b>Readout</b><small>Score each token</small></div></div>
+          <figcaption>A menu number points to a recipe. A token ID points to an embedding, a list of numbers learned during training. The network adds a second list describing the position so it can tell “2 of 3” from “3 of 2”.</figcaption>
+        </figure>
+        <p>Imagine <b data-value="heads">4</b> people highlighting the same slip, each marking different clues. Each <strong>attention</strong> head can mix the current token and earlier ones in a different way. Each block then processes the mix at every position.</p>
+        <figure class="stack">
+          <h3>What can each position see?</h3>
+          <table class="mask" aria-label="Allowed attention. Each row can read the columns marked yes.">
+            <thead><tr><th scope="col">At</th><th scope="col">notice</th><th scope="col">says</th><th scope="col">8</th><th scope="col">pm</th></tr></thead>
+            <tbody id="maskRows"></tbody>
+          </table>
+          <figcaption>Cover the rest of the card with your hand. At “8” you can read “notice says 8” and have to guess “pm”. A <strong>causal mask</strong> does this for every position at once.</figcaption>
+        </figure>
+        <p>Back at the raffle, each token gets a share of the tickets. <strong>Softmax</strong> converts the last layer’s scores into those shares, called probabilities. The playground shows the highest three at each step.</p>
+      </section>
+      <section class="stack" id="train">
+        <p class="tag">03 &nbsp; / &nbsp; Training</p>
+        <h2>Make the next guess a little better.</h2>
+        <p>Slide your hand along the card, revealing one piece at a time. After “notice says”, the target is “8”. After “notice says 8”, it’s “pm”. Shifting the sentence one token gives us the whole answer key.</p>
+        <figure class="stack">
+          <div class="flow"><div><b>Predict</b><small>Next tokens</small></div><i aria-hidden="true">→</i><div><b>Measure</b><small>Loss</small></div><i aria-hidden="true">→</i><div><b>Work back</b><small>Gradients</small></div><i aria-hidden="true">→</i><div><b>Adjust</b><small>Weights</small></div></div>
+          <figcaption>Practice a handful of cards at a time. Each batch contains <span data-value="batch">64</span> randomly drawn examples. Apple’s MLX library runs these calculations on the Mac.</figcaption>
+        </figure>
+        <ol>
+          <li><b>Predict and measure.</b> A confident mistake costs more. Loss averages penalties across the question and answer, skipping blank padding. At a 50% chance for the expected token, the penalty is −ln(0.5) ≈ 0.69. At 90% it drops to about 0.11.</li>
+          <li><b>Work backward.</b> Think of adjusting a grinder. Which way should the dial turn? Backpropagation computes gradients, showing how a tiny turn of each weight would affect loss.</li>
+          <li><b>Adjust.</b> The optimizer AdamW uses recent gradients to turn the dials. The learning rate (<span data-value="learning_rate">0.003</span>) sets the size of each adjustment.</li>
+        </ol>
+        <figure class="stack" id="curve" hidden>
+          <div class="row"><h3>Loss at each recorded step</h3><div class="row small"><span class="series">Train</span><span class="series val">Validation</span></div></div>
+          <label class="small" id="zoomLabel"><input type="checkbox" id="zoom"> Zoom in after step zero</label>
+          <svg id="loss" role="img" aria-label="Loss plotted against training step" aria-describedby="curveSummary"></svg>
+          <figcaption id="curveSummary"></figcaption>
+          <details><summary>Show the numbers</summary>
+            <table><thead><tr><th scope="col">Step</th><th scope="col">Train</th><th scope="col">Validation</th></tr></thead><tbody id="observations"></tbody></table>
+          </details>
+        </figure>
+        <p>Perfect on the practice cards but worse on fresh quizzes? Watch for training loss falling while validation loss rises. This can mean <strong>overfitting</strong>, when the model learns details that only help on familiar examples.</p>
+      </section>
+      <section class="stack" id="test">
+        <p class="tag">04 &nbsp; / &nbsp; Evaluation</p>
+        <h2>Does it get the whole answer right?</h2>
+        <p>Imagine a photo of the dial settings before and after practice. Each snapshot of the weights is a <strong>checkpoint</strong>. Open the exam pile and try the same prompts with both versions. We take the most likely token each time. Every piece must match, including the stop signal.</p>
+        <figure class="stack" id="scores" hidden>
+          <table><thead><tr><th scope="col">Checkpoint</th><th scope="col">Test loss</th><th scope="col">Exact answers</th></tr></thead><tbody id="exam"></tbody></table>
+          <figcaption id="examSummary"></figcaption>
+        </figure>
+        <p>Two trainees might both say “8 pm”, one by a narrow margin. Exact match checks the whole reply. Loss also reflects how much probability went to the right pieces, including those in the prompt.</p>
+        <p class="note"><b>Limits.</b> The test uses new combinations from the same kinds of invented examples. It measures a narrow skill. It says little about general conversation, reasoning or real-world reliability.</p>
+      </section>
+      <section class="stack" id="host">
+        <p class="tag">05 &nbsp; / &nbsp; Serving</p>
+        <h2>Turn the saved model into a service.</h2>
+        <p>After training, it’s time to open the counter. The server loads the weights and vocabulary. Using them to answer an order is <strong>inference</strong>. Each playground prompt starts fresh and leaves the weights unchanged.</p>
+        <figure class="stack">
+          <div class="flow"><div><b>Browser</b><small>Send prompt</small></div><i aria-hidden="true">→</i><div><b>Python server</b><small>Check input</small></div><i aria-hidden="true">→</i><div><b>Model</b><small>Append tokens</small></div><i aria-hidden="true">→</i><div><b>Browser</b><small>Display result</small></div></div>
+          <figcaption>HTTP is the agreed way to pass order slips and replies across the counter. The playground sends a message to <code>POST /api/generate</code> for each checkpoint. The server sends back the text and a trace of how it was chosen.</figcaption>
+        </figure>
+        <p>The whole order slip has <b data-value="context">48</b> spaces. That’s the context window. We reserve two for start and answer markers and up to 24 for generated tokens. The server appends one token at a time and runs the model again until it picks <code>&lt;eos&gt;</code> or reaches that cap.</p>
+        <h3>Save your first run</h3>
+        <p>Save a copy of any examples you want to keep. Stopping the server clears models held in memory. In the Terminal where you started the workshop, press <kbd>Control</kbd> + <kbd>C</kbd> to stop it.</p>
+        <p>The first command trains the model and saves a report. If you already have a complete run in <code>runs/default</code>, skip it. Use the second command to restart the server.</p>
+        <pre><code>.venv/bin/python train.py
+.venv/bin/python serve.py --port 8778</code></pre>
+        <p>Open <a href="http://127.0.0.1:8778/">http://127.0.0.1:8778/</a> or reload the page. The playground reads the checkpoints and report from <code>runs/default</code>.</p>
+        <p class="small">The seed (<span data-value="seed">42</span> here) sets the starting point for random choices, like starting with the same shuffled deck. To repeat the experiment in a fresh folder, use <code>.venv/bin/python train.py --out runs/second</code> and <code>.venv/bin/python serve.py --run runs/second</code>.</p>
+      </section>
+      <section class="stack" id="apply">
+        <p class="tag">06 &nbsp; / &nbsp; Check the answer</p>
+        <h2>Do the numbers match?</h2>
+        <p>Three café customers vote on a new mug color. Each drops one raffle ticket in a jar. Two tickets are blue and one is green. Which sentence tells the story correctly?</p>
+        <p>A reply can sound right and still change a number. Count the blue tickets, then count all the tickets. Check both numbers and the color against the original votes.</p>
+        <p class="note"><b>Try it.</b> With a saved run, choose <a href="#play">Votes in the playground</a>. The model practiced this exact prompt. Compare each reply with the prompt. Change the temperature and try again. Which facts stay the same?</p>
+      </section>
+    </article>
+  </div>
+</main>
+<footer class="row"><span>Read more</span><a href="https://ml-explore.github.io/mlx/build/html/usage/quick_start.html">Apple MLX quick start ↗</a><a href="https://arxiv.org/abs/1706.03762">Original Transformer paper ↗</a><a href="https://huggingface.co/docs/transformers/tasks/language_modeling">Next-token training ↗</a><a href="#top">Back to top ↑</a></footer>
+<template id="cafe-scripts"></template>
+<script>
+"use strict"
+const id = name => document.getElementById(name)
+const show = (name,value) => { id(name).textContent = value }
+const node = (tag,text,style) => {
+  const el = document.createElement(tag)
+  if (text !== undefined) el.textContent = text
+  if (style) el.className = style
+  return el
+}
+const number = n => n.toLocaleString("en-US",{maximumFractionDigits:5})
+const percent = p => p > .9995 && p < 1 ? ">99.9%" : p > 0 && p < .0005 ? "<0.1%" : (p*100).toFixed(1)+"%"
+const marker = text => text.startsWith("<")
+function chips(container,words,unknown=[]) {
+  id(container).replaceChildren(...words.map(word => {
+    const kind = unknown.includes(word) ? "unknown" : marker(word) ? "special" : ""
+    return node("span", word, "token " + kind)
+  }))
+}
+chips("example","<bos> notice says 3 pm . when does the cafe close ? <answer> the cafe closes at 3 pm . <eos>".split(" "))
+const words = ["notice","says","8","pm"]
+words.forEach((word,i) => {
+  const row = node("tr",undefined,i === 2 ? "now" : "")
+  const head = node("th",word)
+  head.scope = "row"
+  row.append(head,...words.map((_,j) => j <= i ? node("td","yes","see") : node("td","—")))
+  id("maskRows").append(row)
+})
+const nav = [...document.querySelectorAll("aside nav a")]
+const paintGuide = window.mountCafeSync?.(id("fieldCafe"))
+const guideFrames = new Map()
+let guideSource = "play", guideSection
+function guideBeat(source,event,follow=false) {
+  if (!paintGuide) return
+  if (event) guideFrames.set(source,{source,kind:"guide",action:source,phase:source,...event})
+  if (follow && source !== guideSource) return
+  guideSource = source
+  paintGuide(guideFrames.get(source) || {kind:"guide",scene:"idle",phase:"loading",labTitle:"Loading the example"})
+}
+function highlight() {
+  const offset = parseFloat(document.documentElement.style.scrollPaddingTop) || 0
+  const active = nav.filter(a => id(a.hash.slice(1)).getBoundingClientRect().top < offset+120).pop()
+  const section = active ? active.hash.slice(1) : "play"
+  if (section !== guideSection) {
+    if (!guideSection || id(guideSource)?.closest("section")?.id !== section) guideBeat(section)
+    guideSection = section
+  }
+  for (const link of nav) {
+    if (active === link) link.setAttribute("aria-current","location")
+    else link.removeAttribute("aria-current")
+  }
+}
+addEventListener("scroll",highlight,{passive:true})
+addEventListener("resize",highlight)
+highlight()
+
+async function api(route,payload,signal) {
+  const options = {mode:"same-origin",credentials:"omit",redirect:"error",cache:"no-store",signal}
+  if (payload) Object.assign(options,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
+  const response = await fetch("api/"+route,options)
+  if (route === "report" && response.status === 503) return null
+  const body = await response.json()
+  if (!response.ok) throw new Error(body.error || "Request failed. Try again.")
+  return body
+}
+function job(button,feedback,target) {
+  let current
+  const clear = message => {
+    current?.abort()
+    current = null
+    id(target).hidden = true
+    id(button).disabled = false
+    show(feedback,message)
+  }
+  const start = async (busy,request,render) => {
+    clear(busy)
+    const controller = current = new AbortController()
+    id(button).disabled = true
+    const timer = setTimeout(() => controller.abort(),30000)
+    try {
+      const result = await request(controller.signal)
+      if (controller !== current) return
+      show(feedback,render(result))
+      id(target).hidden = false
+    } catch (error) {
+      if (controller === current) {
+        guideBeat("play",{scene:"error",action:"request",cafeTitle:"Pause the order",labTitle:"Request failed"},true)
+        if (controller.signal.aborted) show(feedback,"The request timed out. Try again.")
+        else show(feedback,error instanceof TypeError ? "Check the local server and try again." : error.message)
+      }
+    } finally {
+      clearTimeout(timer)
+      if (controller === current) {
+        controller.abort()
+        current = null
+        id(button).disabled = false
+      }
+    }
+  }
+  return {clear,start}
+}
+function outputCard(title,result) {
+  const card = node("div",undefined,"answer stack")
+  const select = node("select")
+  select.setAttribute("aria-label",title+" prediction step")
+  result.steps.forEach((step,i) => select.add(new Option("Step "+(i+1)+" · "+step.token,i)))
+  const bars = node("div",undefined,"odds")
+  bars.setAttribute("aria-live","polite")
+  function draw() {
+    bars.replaceChildren()
+    for (const choice of result.steps[select.selectedIndex].top) {
+      const track = node("div",undefined,"track")
+      const fill = node("span")
+      fill.style.width = choice.p*100+"%"
+      track.append(fill)
+      bars.append(node("span",choice.token),track,node("span",percent(choice.p)))
+    }
+  }
+  select.onchange = () => {
+    draw()
+    const point = result.steps[select.selectedIndex]
+    guideBeat("play",{scene:"serve",action:"chat",group:title,kind:"replay",step:select.selectedIndex+1,
+      token:point.token,top:point.top,cafeTitle:"Check one item",labTitle:point.token==="<eos>"?"The model stopped":"Chose “"+point.token+"”"})
+  }
+  draw()
+  const end = result.steps.at(-1).token === "<eos>" ? "End signal reached" : "24-token limit reached"
+  card.append(node("h3",title,"tag"),node("p",result.text || "Empty reply","result"),node("span",end,"small"),select,bars)
+  return card
+}
+const generation = job("run","feedback","predictions")
+function generate(initial=false) {
+  const prompt = id("prompt").value.trim()
+  const temperature = Number(id("heat").value)
+  if (!prompt) return generation.clear("Please enter a short fictional prompt.")
+  guideBeat("play",{scene:"send",group:"Playground",cafeTitle:"Send the same order twice",labTitle:"Compare both checkpoints"},initial)
+  generation.start("Generating from both checkpoints…",
+    signal => Promise.all(["random","trained"].map(stage => api("generate",{prompt,stage,temperature},signal))),
+    ([before,after]) => {
+      chips("promptTokens",["<bos>",...after.tokens,"<answer>"],after.unknown)
+      id("unknown").hidden = !after.unknown.length
+      show("unknown","Unfamiliar pieces become <unk> — "+after.unknown.join(", "))
+      id("answers").replaceChildren(outputCard("Before training",before),outputCard("After training",after))
+      const point = after.steps[0]
+      guideBeat("play",{scene:"serve",action:"chat",group:"After training",kind:"replay",step:1,
+        token:point.token,top:point.top,cafeTitle:"Hand over the first item",
+        labTitle:point.token==="<eos>"?"The model stopped":"First token · "+point.token},true)
+      return "Input · "+after.tokens.length+" prompt tokens plus two markers. Raw replies below."
+    })
+}
+id("ask").onsubmit = event => { event.preventDefault(); generate() }
+function changed() {
+  guideBeat("play",{scene:"write",group:"Playground",cafeTitle:"Revise the order",labTitle:"Preview the wording",
+    words:id("prompt").value.trim().split(/\s+/).slice(-3)})
+  show("degrees",Number(id("heat").value).toFixed(1))
+  generation.clear("Settings changed. Choose Compare both for new replies.")
+}
+id("heat").oninput = id("prompt").oninput = changed
+for (const button of document.querySelectorAll("[data-prompt]")) {
+  button.onclick = () => { id("prompt").value = button.dataset.prompt; generate() }
+}
+function plot(history) {
+  const svg = id("loss")
+  const w = svg.clientWidth
+  if (!w) return
+  const data = id("zoom").checked ? history.slice(1) : history
+  const max = Math.max(...data.flatMap(row => [row.train_loss,row.val_loss]))
+  const upper = Math.ceil(max*10)/10
+  const left = 38, right = w-18, bottom = 192
+  const x = step => left + (step-data[0].step)/(data.at(-1).step-data[0].step)*(right-left)
+  const y = loss => bottom - loss/upper*(bottom-10)
+  const add = (tag,attrs,text) => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg",tag)
+    for (const [key,value] of Object.entries(attrs)) el.setAttribute(key,value)
+    if (text !== undefined) el.textContent = text
+    svg.append(el)
+  }
+  svg.replaceChildren()
+  for (let i=0;i<=4;i++) {
+    const v = upper*i/4
+    add("line",{x1:left,x2:right,y1:y(v),y2:y(v),stroke:"var(--rule)"})
+    add("text",{x:left-7,y:y(v)+4,"text-anchor":"end"},v.toFixed(2))
+  }
+  const minimum = data.reduce((a,b) => a.val_loss < b.val_loss ? a : b)
+  const mark = x(minimum.step)
+  if (mark > left+32 && mark < right-32) {
+    add("line",{x1:mark,x2:mark,y1:10,y2:bottom,stroke:"var(--line)","stroke-dasharray":"3 5"})
+    add("text",{x:mark,y:213,"text-anchor":"middle"},minimum.step)
+  }
+  for (const row of [data[0],data.at(-1)]) add("text",{x:x(row.step),y:213,"text-anchor":"middle"},row.step)
+  for (const [key,color,dash] of [["train_loss","var(--blue)","none"],["val_loss","var(--jade)","6 4"]]) {
+    const points = data.map(row => x(row.step)+","+y(row[key])).join(" ")
+    add("polyline",{points,stroke:color,fill:"none","stroke-width":2.5,"stroke-dasharray":dash})
+    for (const row of data) add("circle",{cx:x(row.step),cy:y(row[key]),r:2.5,fill:color})
+  }
+}
+function addRow(table,label,...cells) {
+  const row = node("tr")
+  const head = node("th",label)
+  head.scope = "row"
+  row.append(head,...cells.map(value => node("td",value)))
+  id(table).append(row)
+}
+function describe(report) {
+  const {steps,history,before,after,runs=[]} = report
+  const best = history.reduce((a,b) => a.val_loss < b.val_loss ? a : b)
+  const last = history.at(-1)
+  show("runStatus",steps+" updates · "+(report.device.toLowerCase().includes("gpu") ? "GPU" : report.device))
+  show("count",number(report.parameters)+" weights")
+  show("summary",report.seconds+" s to train and validate")
+  for (const el of document.querySelectorAll("[data-value]")) {
+    const value = report[el.dataset.value]
+    if (Number.isFinite(value)) el.textContent = number(value)
+  }
+  const options = runs.filter(r => ["/","/short/","/validation/"].includes(r.href) && Number.isInteger(r.steps))
+  if (options.length > 1) {
+    for (const bar of document.querySelectorAll(".runs")) {
+      bar.append(node("strong","Saved run","small"))
+      for (const option of options.slice().sort((a,b) => a.steps-b.steps)) {
+        const link = node("a",option.steps+" steps")
+        link.href = option.href+bar.dataset.target
+        if (location.pathname === option.href) link.setAttribute("aria-current","page")
+        bar.append(link)
+      }
+      bar.hidden = false
+    }
+  }
+  show("curveSummary","Lowest recorded validation loss was "+best.val_loss.toFixed(4)+" at step "+best.step+". Final validation loss was "+last.val_loss.toFixed(4)+" at step "+last.step+".")
+  for (const row of history) addRow("observations",row.step,row.train_loss.toFixed(4),row.val_loss.toFixed(4))
+  id("curve").hidden = id("scores").hidden = false
+  id("zoomLabel").hidden = history.length < 3
+  id("zoom").checked = history.length >= 3
+  id("zoom").onchange = () => plot(history)
+  new ResizeObserver(() => plot(history)).observe(id("loss"))
+  for (const [label,record] of [["Before",before],["After",after]]) addRow("exam",label,record.loss.toFixed(4),record.correct+" / "+record.total)
+  const {cafe,votes} = after.by_kind
+  show("examSummary","After training, "+cafe.correct+" of "+cafe.total+" café answers and "+votes.correct+" of "+votes.total+" vote summaries matched exactly.")
+}
+function showSetup(unavailable=false) {
+  show("runStatus",unavailable ? "Report unavailable" : "No saved run yet")
+  show("count","Start here")
+  show("summary",unavailable ? "Check the local server and reload." : "Explore first or train on your Mac.")
+  id("firstRun").hidden = false
+  id("feedback").hidden = true
+  guideBeat("play",{scene:"write",group:"Playground",cafeTitle:"Start with a practice order",labTitle:"Build your first model"},true)
+  return null
+}
+const savedReport = api("report",null,AbortSignal.timeout(10000)).then(report => {
+  if (!report?.history?.length) return showSetup()
+  describe(report)
+  id("ask").hidden = id("sampling").hidden = id("vocabSize").hidden = false
+  generate(true)
+  return report
+}).catch(() => showSetup(true))
+</script>
+<script src="walkthrough.js"></script>
+</body>
+</html>

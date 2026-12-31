@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Inside one sentence · Animation studio</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f5;--ink:#152e37;--muted:#486068;--card:white;--rule:#c6d4d1;--line:#879c9e;--blue:#144f9f;--sky:#e7f0ff;--jade:#00664f;--mint:#d8f4e9;--warm:#91390e;--peach:#ffead8;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--serif:Georgia,"Times New Roman",serif}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#101d23;--card:#192a32;--ink:#f4f4eb;--muted:#b6c8d0;--rule:#405961;--line:#788f99;--blue:#a3caff;--sky:#223f62;--jade:#91e7c7;--mint:#114637;--warm:#ffbc90;--peach:#522e21}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+body>*{width:min(1090px,100% - clamp(32px,8vw,108px));margin:auto}
+h1,h2,h3,p,figure,ol,dl,dd,pre{margin:0}
+h1,h2,.brand,.number{font:400 1em/1.07 var(--serif);letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(38px,5.2vw,64px)}
+h1 em{color:var(--blue)}
+h2{font-size:clamp(27px,3.2vw,37px)}
+h3{font-size:18px;line-height:1.3}
+code,pre,.tag,output,.digits,.word,.track-name,svg text{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{font-size:.92em}
+.tag{color:var(--blue);font-size:12px;font-weight:650;letter-spacing:.085em;text-transform:uppercase}
+.small,small,figcaption,footer,td,th{font-size:14px;color:var(--muted);line-height:1.5}
+a{color:var(--blue);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+input,button,select{accent-color:var(--blue);font:inherit;color:inherit;max-width:100%;min-width:0}
+select,button,input[type=number]{padding:8px 11px;min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+select,button,summary,input[type=range]{cursor:pointer}
+input[type=range]{margin:0}
+button{font-size:15px;font-weight:600}
+button:hover,select:hover{border-color:var(--blue);color:var(--blue)}
+button.primary,button[aria-pressed=true]{background:var(--blue);color:var(--card);border-color:var(--blue)}
+button.primary:hover{background:var(--ink);border-color:var(--ink)}
+button:disabled{opacity:.55;cursor:default}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+.start{justify-content:flex-start;gap:8px}
+.stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.panel{border:1px solid var(--rule);border-radius:14px;background:var(--card);padding:clamp(14px,2vw,24px)}
+.notice{padding:12px 15px;border-radius:8px}
+.warning{color:var(--warm);background:var(--peach)}
+.good{color:var(--jade);background:var(--mint)}
+.number{font-size:31px}
+.flow{display:flex;align-items:stretch;gap:6px}
+.flow>div{flex:1;min-width:0;display:grid;align-content:center;gap:4px;text-align:center;padding:14px 8px;background:var(--sky);border-radius:9px}
+.flow>div:last-child{background:var(--mint)}
+.flow i{display:grid;align-items:center;font:22px var(--serif);color:var(--muted)}
+header{padding:14px 0;border-bottom:1px solid var(--rule)}
+.brand{font-size:20px;font-weight:bold;display:flex;align-items:center;gap:9px}
+.brand svg{height:28px;vertical-align:middle;color:var(--jade)}
+#runs a{color:var(--muted);text-decoration:none;padding:8px 11px;border-radius:7px;border:1px solid var(--rule)}
+#runs a[aria-current]{background:var(--sky);color:var(--blue);border-color:var(--blue);font-weight:650}
+#runs a:hover{border-color:var(--blue)}
+.opening{padding:25px 0 20px}
+.opening p{max-width:43ch}
+#route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;background:var(--rule);padding:5px;border-radius:14px}
+#route button{background:var(--paper);border:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;min-height:49px}
+#route button[aria-current]{color:var(--card);background:var(--jade)}
+#route span{font:14px var(--mono)}
+#route button:hover{text-decoration:underline}
+.transport{padding:14px 0}
+.transport button:not(.primary){border-color:var(--rule)}
+.rail{display:flex;gap:7px;align-items:center;flex:1;min-width:175px}
+.rail .strip{height:4px;background:var(--rule);flex:1;overflow:hidden;border-radius:10px}
+#elapsed{background:var(--jade);height:100%;width:0}
+#stage{padding:clamp(15px,2.6vw,28px);box-shadow:0 4px 0 var(--rule)}
+#setup{padding-bottom:14px;border-bottom:1px solid var(--rule)}
+#setup label,.selector label{display:flex;align-items:center;gap:8px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.paper{border:1px solid var(--rule);background:var(--paper);padding:16px;border-radius:5px;box-shadow:0 3px 0 var(--rule);display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.paper.winner{border-color:var(--jade);background:var(--mint);box-shadow:0 3px 0 var(--jade)}
+.paper .score{border-top:1px dashed var(--line);padding-top:10px;font-size:14px}
+.paper .heading{font:23px/1.2 var(--serif)}
+#bulletin{border-left:3px solid var(--line);padding:10px 16px;background:var(--paper);display:grid;gap:5px}
+#bulletin p{white-space:pre-line;font:14px/1.35 var(--mono)}
+#bulletin .cut{display:flex;align-items:center;gap:10px;font:13px var(--mono);color:var(--warm)}
+#bulletin .cut:after{flex:1;content:"";border-top:1px dashed var(--warm)}
+mark{background:var(--peach);color:var(--warm);padding:0 3px}
+.screen{background:#153a40;color:#fffcf4;border-radius:9px;padding:16px 20px}
+.screen .tag{color:#b6f2df}
+.screen code{display:block;margin-top:9px;font-size:16px}
+.piece{display:inline-block;margin-right:.55ch}
+.ribbon{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.word{display:grid;place-items:center;font-size:14px;padding:5px 9px;line-height:1.4;background:var(--sky);border-color:transparent;color:var(--blue)}
+.word b{font-weight:400;font-size:12px}
+.word.fixed{background:var(--peach);color:var(--warm)}
+.word[aria-pressed=true]{background:var(--jade);color:var(--card)}
+.codes{display:grid;grid-template-columns:110px 1fr;gap:9px 14px;align-items:center}
+.strip64{display:grid;grid-template-columns:repeat(64,minmax(0,1fr));gap:1px}
+.strip64 span{height:30px;border-radius:2px}
+.reading{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.reading input{flex:1;min-width:115px}
+#values{font-size:15px}
+.key{display:inline-flex;gap:5px;align-items:center}
+.key:before{content:"";display:inline-block;width:11px;height:11px;border-radius:2px;background:var(--blue)}
+.key.negative:before{background:var(--warm)}
+.matrix-layout{display:grid;grid-template-columns:minmax(270px,1fr) minmax(230px,.95fr);gap:clamp(14px,3vw,46px)}
+.matrix-layout figure{align-self:start}
+#weights{display:block;width:100%;max-width:480px;margin:auto;touch-action:pan-y}
+#weights text{fill:var(--muted);font-size:12px}
+#weights .current text{fill:var(--blue);font-weight:700}
+#weights g{cursor:pointer}
+#weights g:hover text{fill:var(--warm)}
+#weights rect.mass{fill:var(--jade)}
+.links{width:100%;max-width:465px;display:block;background:var(--paper);border-radius:10px}
+.links text{font-size:14px;fill:var(--ink)}
+.links .number-label{font-size:12px;fill:var(--muted)}
+.matrix-layout .stack{align-content:start}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--rule);text-align:right;padding:5px 2px}
+th:first-child{text-align:left}
+details[open] summary{margin-bottom:8px}
+.distribution{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;align-items:center;gap:10px}
+.distribution i{display:block;height:13px;overflow:hidden;background:var(--rule);border-radius:20px}
+.distribution i span{display:block;height:100%;background:var(--blue);transform-origin:left}
+.distribution i span.hit{background:var(--jade)}
+.line{padding:14px;background:var(--sky);color:var(--blue);font-family:var(--mono);border-radius:9px}
+#answer .tag{margin-bottom:8px}
+#answer .pair{align-items:start;gap:22px}
+#answer .pair>div{min-width:0}
+.foot{margin:22px 0 28px}
+footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
+@media(max-width:790px){
+ .matrix-layout,.pair,.board{grid-template-columns:minmax(0,1fr)}
+ .opening{gap:10px;padding:20px 0}
+ .opening p{max-width:none}
+ .rail{flex-basis:100%;order:3}
+ .paper{gap:6px;padding:12px 14px}
+ .paper .score{padding-top:5px}
+ .board{gap:10px}
+}
+@media(max-width:600px){
+ #route button{flex-direction:column;gap:2px;font-size:13px;padding:7px 0}
+ #route{gap:3px;padding:3px}
+ #route span{font-size:12px}
+ .transport{gap:9px}
+ .transport .start{gap:4px}
+ .transport button{padding:7px 9px;font-size:14px}
+ .codes{grid-template-columns:1fr;gap:4px}
+ .strip64{grid-template-columns:repeat(32,minmax(0,1fr))}
+ .strip64 span{height:15px}
+ .flow{flex-direction:column}
+ .flow i{display:block;transform:rotate(90deg);width:22px;margin:auto}
+ .links text{font-size:16px}
+ .links .number-label{font-size:14px}
+ .distribution{gap:7px;font-size:14px}
+}
+</style>
+</head>
+<body>
+<header class="row">
+  <div class="brand"><svg viewBox="0 0 36 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 14h21v5a10.5 10.5 0 0 1-21 0zM24 15h3a4 4 0 0 1 0 8h-4M1 31h27M10 10c-4-4 4-4 0-8M17 10c-4-4 4-4 0-8"/></svg>Animation studio</div>
+  <div class="row"><a href="/new"><strong>Start from scratch →</strong></a><nav id="runs" class="row start small" aria-label="Training runs"></nav><a href="./#lessons">Six-step guide · Setup, testing &amp; hosting ↗</a></div>
+</header>
+<main>
+  <div class="opening row">
+    <h1>Inside <em>one sentence</em></h1>
+    <p>A customer asks when you close. Practice answering, then follow today’s café notice from the board to the next word of a reply.</p>
+  </div>
+  <div id="studioCafe"></div>
+  <div class="notice good small" id="firstRun" role="status" hidden>
+    Train and Search work without a saved model. To explore Tokens, Attention and Answer, <a href="./#host">save a run with <code>train.py</code></a>, restart the server and reload this page.
+  </div>
+  <nav id="route" aria-label="Choose a scene" inert>
+    <button data-view="practice"><span>01</span>Train</button>
+    <button data-view="search"><span>02</span>Search</button>
+    <button data-view="tokens"><span>03</span>Tokens</button>
+    <button data-view="attention"><span>04</span>Attention</button>
+    <button data-view="answer"><span>05</span>Answer</button>
+  </nav>
+  <div class="row transport" inert>
+    <div class="row start">
+      <button id="prev" aria-label="Previous scene">← Back</button>
+      <button id="next">Next →</button>
+    </div>
+    <div class="rail"><span class="small" id="position" role="status">Checking for a saved run…</span><div class="strip"><div id="elapsed"></div></div></div>
+    <div class="row start">
+      <button id="repeat" hidden>↻ Replay</button>
+      <button id="play" class="primary">▶ Play text journey</button>
+    </div>
+  </div>
+  <div id="stage" class="panel stack">
+    <section class="stack" id="practice"><h2>Preparing the training exercise…</h2></section>
+    <div id="setup" class="row" hidden>
+      <div class="row start">
+        <label>Notice <select id="hour" aria-label="Closing hour"></select></label>
+        <label>Weights <select id="checkpoint"><option value="trained">Trained</option><option value="random">Random</option></select></label>
+      </div>
+      <div class="small" id="runName"></div>
+    </div>
+    <div id="status" role="status" class="small" hidden></div>
+    <section class="stack" id="search" hidden>
+      <p class="tag">Scene 2 · Retrieval</p>
+      <h2>Which passage belongs in the prompt?</h2>
+      <p>Picture three cards pinned to a café board. Which one would you take to the counter? Here a blank line separates one card, called a <b>chunk</b>, from the next. Each different search word in its heading earns a point.</p>
+      <details open><summary>Original bulletin · See the two cuts</summary><div id="bulletin"></div></details>
+      <div class="row"><p>“When does the cafe close?”</p><span class="small">Search words after removing common words &nbsp; <b>cafe</b> &nbsp; <b>close</b></span></div>
+      <div class="board" id="chunks"></div>
+      <div class="screen"><span class="tag">Highest score · Notice plus the question</span><code id="prompt"></code></div>
+      <p class="small">“Cafe menu” gets one point. “When we close the cafe” gets two. This is keyword search. The app puts the winning notice and question on one slip, the <b>prompt</b> the model receives.</p>
+    </section>
+    <section class="stack" id="tokens" hidden>
+      <p class="tag">Scene 3 · Tokens and embeddings</p>
+      <h2>How does a word become numbers?</h2>
+      <p>A menu number tells the kitchen which recipe to pull. Pick a word or mark below, called a <b>token</b>. Its ID picks a row of 64 numbers, its <b>embedding</b>. The numbers start at random values and change with training.</p>
+      <div class="ribbon" id="pieces" role="group" aria-label="Token and ID"></div>
+      <p class="small">Green shows your pick. The last four words form a supplied answer opening. We always give the model that opening here so we can inspect the same prediction across runs.</p>
+      <div class="row"><h3 id="tokenLabel"></h3><div class="row small"><span class="key negative">Negative</span><span class="key">Positive</span></div></div>
+      <div class="codes" id="codes"></div>
+      <label class="reading">Coordinate <output id="dimension"></output><input id="coordinate" type="range" min="1" max="64" value="1"></label>
+      <output id="values" class="notice good"></output>
+      <p class="small">A slip needs both the item and its place in line. The model adds a position to each embedding. Move the slider to inspect one square (coordinate) in each row. Stronger color means farther from zero.</p>
+    </section>
+    <section class="stack" id="attention" hidden>
+      <p class="tag">Scene 4 · Causal attention</p>
+      <h2>Which earlier pieces get more weight?</h2>
+      <p>Imagine several people highlighting clues on one order slip. Each attention head makes its own mix of the current and earlier pieces. Pick a row, then switch heads. A later layer can mix the results again.</p>
+      <div class="row start selector">
+        <label>Layer <select id="layer"></select></label>
+        <label>Head <select id="head"></select></label>
+        <label>Row <select id="query"></select></label>
+      </div>
+      <div class="matrix-layout">
+        <figure>
+          <svg id="weights" role="img" aria-label="Attention by row and source position. The selected row is also available as a table."></svg>
+          <figcaption>Read across. Stronger green gives a clue more weight. The gray area is like a hand covering the next words. This causal mask blocks future tokens.</figcaption>
+        </figure>
+        <div class="stack">
+          <h3 id="queryTitle"></h3>
+          <svg id="threads" class="links" viewBox="0 0 360 172" role="img" aria-label="Three strongest contributors to the selected row"></svg>
+          <p class="small">Imagine splitting a cup of coffee among the clues. The lines show up to three of the largest shares. All the weights in one row add up to about 100%.</p>
+          <p class="notice warning">A highlight shows which clues this head mixed in. It can’t prove why the model chose its answer.</p>
+          <details><summary>All weights in this row</summary><table><thead><tr><th>Source position</th><th>Weight</th></tr></thead><tbody id="allWeights"></tbody></table></details>
+        </div>
+      </div>
+      <details><summary>How does the head calculate a weight?</summary>
+        <p>Think of a request for café hours as a <b>query</b>, card headings as <b>keys</b> and the notes beneath them as <b>values</b>. These are all lists of numbers inside the head. It scores each query and key by multiplying matching entries, adding the products and dividing by the square root of the key width. It blocks future positions. Softmax turns the remaining scores into shares. The head blends the values in those proportions.</p>
+      </details>
+    </section>
+    <section class="stack" id="answer" hidden>
+      <p class="tag">Scene 5 · Generation</p>
+      <h2>Does the network copy the hour?</h2>
+      <div class="pair">
+        <div class="stack">
+          <div><p class="tag">Experiment A · Supply an opening</p><p>Like a fill-in-the-blank quiz, the server supplies the notice, question and first four words of the answer. Which hour comes next?</p></div>
+          <div class="line">the cafe closes at <b>___</b></div>
+          <div class="distribution digits" id="likely"></div>
+          <p id="hourProbability" class="notice good"></p>
+          <p class="small">These five bars show the leading guesses. Even the longest bar can disagree with the sign.</p>
+        </div>
+        <div class="stack">
+          <div><p class="tag">Experiment B · Generate freely</p><p>Now hand over a blank answer slip. With the same notice and question, the model writes its top choice, reads the longer slip and repeats.</p></div>
+          <div class="screen"><span class="tag">Prompt</span><code id="question"></code><br><span class="tag">Actual reply · playback</span><code id="response"></code></div>
+          <div class="reading"><button id="replyControl">Replay reply</button><input id="step" aria-label="Reply prediction" type="range" min="1" value="1"><output id="stepN"></output></div>
+          <p class="small" id="choices"></p>
+          <p id="agreement" class="small"></p>
+          <a href="./#play">Try your own prompt and inspect every step →</a>
+        </div>
+      </div>
+      <details><summary>How does a score become a choice?</summary>
+        <p>Picture a raffle. The studio always picks the token with the biggest share of tickets. In the lab, a positive temperature lets you draw a ticket instead. The readout layer gives each token a raw score, a <b>logit</b>. Softmax turns those scores into the ticket shares (probabilities) by raising e (about 2.718) to each score and dividing each result by their sum.</p>
+      </details>
+    </section>
+  </div>
+  <div class="row foot" hidden><p id="handoff" class="small"></p><button id="continue"></button></div>
+</main>
+<footer class="row"><span>Local learning lab · Fictional examples</span><a href="./#train">Learn about training loss</a><a href="https://arxiv.org/abs/1706.03762">Read the Transformer paper ↗</a></footer>
+<template id="cafe-scripts"></template>
+<script src="practice.js"></script>
+<script>
+(() => {
+  "use strict"
+  const id = name => document.getElementById(name)
+  const write = (name,text) => { id(name).textContent = text }
+  const node = (tag,text,cls) => {
+    const n = document.createElement(tag)
+    if (text !== undefined) n.textContent = text
+    if (cls) n.className = cls
+    return n
+  }
+  function svg(parent,tag,attrs,text) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg",tag)
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v)
+    if (text !== undefined) el.textContent = text
+    parent.append(el)
+    return el
+  }
+  const pct = p => p>0 && p<.0005 ? "<0.1%" : p>.9995 && p<1 ? ">99.9%" : (p*100).toFixed(1)+"%"
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  const scenes = [...document.querySelectorAll("#route button")].map(b => b.dataset.view)
+  const handoffs = ["Your practice run stays in memory. Next, search for the café’s closing time.","The order slip is ready. Next, split its words into tokens.","Each piece has a number list. Next, see which earlier clues get more weight.","The clues are mixed. Next, see which hour the model favors.","Change the sign. Does the answer follow it? Compare trained and random weights."]
+  const titles = ["Train","Search","Tokens","Attention","Answer"]
+  let lastScene = scenes.length - 1
+  let view = 0, play = false, paused = false, elapsed = 0, frame, start, key, trace, generated, request, token = 3
+  let frozen = []
+  let replyTimer, resumeReply = false
+  const times = [0,8500,10000,13000,11000]
+  const scene = () => id(scenes[view])
+  const paint = window.mountCafeSync?.(id("studioCafe"))
+  const beat = (scene,cafeTitle,labTitle,extra={}) => paint?.({
+    kind:"replay",action:scenes[view],phase:scenes[view],group:titles[view],scene,cafeTitle,labTitle,...extra
+  })
+  id("practice").showCafe = () => {
+    if (!view && id("practice").cafeEvent) paint?.(id("practice").cafeEvent)
+  }
+  function motion(target,frames,delay=0,duration=480) {
+    if (!reduced.matches) return target.animate(frames,{duration,delay,easing:"cubic-bezier(.2,.7,.3,1)",fill:"backwards"})
+  }
+  const reveal = (el,delay) => motion(el,[{opacity:0,transform:"translateY(12px)"},{opacity:1,transform:"none"}],delay)
+  function words(el,text,gap,delay) {
+    el.replaceChildren()
+    text.split(" ").forEach((word,i) => {
+      const piece = node("span",word,"piece")
+      el.append(piece," ")
+      reveal(piece,delay+gap*i)
+    })
+  }
+  function retrieve() {
+    const bulletin = "Cafe menu\nTea and jam rolls.\n\nWhen we close the cafe\nNotice says "+id("hour").value+" pm.\n\nMusic\nJazz tonight."
+    const query = "when does the cafe close ?"
+    const terms = new Set(query.match(/[a-z]+/g).filter(w => !["when","does","the"].includes(w)))
+    const chunks = bulletin.split("\n\n").map(part => {
+      const [title,body] = part.split("\n")
+      const matches = new Set(title.toLowerCase().split(" ").filter(word => terms.has(word)))
+      return {title,body,matches}
+    })
+    const best = chunks.reduce((a,b) => a.matches.size>=b.matches.size ? a : b)
+    const hour = Number(best.body.match(/\d+/)[0])
+    const prompt = best.body.toLowerCase().replace("."," .")+" "+query
+    return {bulletin,chunks,best,hour,prompt}
+  }
+  function chunks(data) {
+    const original=id("bulletin")
+    const {signal}=request
+    const cards = {kind:"guide",mode:"keyword",words:[...data.best.matches]}
+    const matched = () => beat("match","Pick the closing notice","Use the "+data.hour+" pm passage",cards)
+    if (!reduced.matches) beat("cut","Separate the notices","Split at blank lines",{kind:"guide",words:data.chunks.map(c=>c.title)})
+    original.parentElement.open=true
+    original.replaceChildren()
+    data.bulletin.split("\n\n").forEach((section,i)=>{
+      if (i) {
+        const cut=node("span","✂ Blank line","cut")
+        original.append(cut)
+        motion(cut,[{opacity:0,transform:"scaleX(.4)"},{opacity:1,transform:"scaleX(1)"}],i*330,450)
+      }
+      original.append(node("p",section))
+    })
+    id("chunks").replaceChildren()
+    data.chunks.forEach((chunk,i) => {
+      const el = node("div",undefined,"paper"+(chunk === data.best ? " winner" : ""))
+      const title = node("div",undefined,"heading")
+      for (const word of chunk.title.split(" ")) {
+        const match = chunk.matches.has(word.toLowerCase())
+        const item = node(match ? "mark" : "span",word)
+        title.append(item," ")
+        if (match) motion(item,[{background:"transparent"},{background:"var(--peach)"}],1900+150*i)
+      }
+      const count = chunk.matches.size
+      const score = node("div",count+" / 2 hits"+(chunk === data.best ? " · selected" : ""),"score")
+      el.append(node("div","Passage 0"+(i+1),"tag"),title,node("div",chunk.body),score)
+      id("chunks").append(el)
+      const distance = (1-i)*85
+      const arrive=motion(el,[{opacity:0,transform:"translate("+distance+"%,-35px) scale(.86)"},{opacity:1,transform:"none"}],950+80*i,700)
+      const revealScore=reveal(score,2350+100*i)
+      if (chunk===data.best && arrive) {
+        arrive.onfinish=()=>{if (!signal.aborted) beat("search","Scan the headings","Count matching words",cards)}
+        revealScore.onfinish=()=>{if (!signal.aborted) matched()}
+      }
+    })
+    if (reduced.matches) matched()
+    words(id("prompt"),data.prompt,75,2850)
+  }
+  function choices(select,labels,which) {
+    select.replaceChildren(...labels.map((label,i) => new Option(label,i)))
+    select.selectedIndex = which
+  }
+  function pieces() {
+    id("pieces").replaceChildren()
+    trace.tokens.forEach((piece,i) => {
+      const el = node("button",piece,"word"+(i>=trace.tokens.length-4 ? " fixed" : ""))
+      el.append(node("b","ID "+trace.ids[i]))
+      el.onclick = () => { token=i; vectors() }
+      el.setAttribute("aria-label","Position "+(i+1)+" · "+piece+" · ID "+trace.ids[i])
+      id("pieces").append(el)
+      reveal(el,50*i)
+    })
+    vectors(950)
+  }
+  function vectors(delay=0) {
+    const first = trace.embeddings[token], second = trace.positions[token]
+    const rows = [first,second,first.map((v,i)=>v+second[i])]
+    const limit = Math.max(...rows.flat().map(Math.abs)) || 1
+    ;[...id("pieces").children].forEach((el,i) => el.setAttribute("aria-pressed",String(i===token)))
+    write("tokenLabel","Position "+(token+1)+" · "+trace.tokens[token]+" · ID "+trace.ids[token])
+    id("codes").replaceChildren()
+    rows.forEach((row,i) => {
+      const strip = node("div",undefined,"strip64")
+      strip.setAttribute("aria-hidden","true")
+      row.forEach((v,j) => {
+        const cell = node("span")
+        cell.style.background = v>=0 ? "var(--blue)" : "var(--warm)"
+        cell.style.opacity = .08+.92*Math.abs(v)/limit
+        strip.append(cell)
+        motion(cell,[{transform:"scaleY(0)"},{transform:"scaleY(1)"}],delay+i*330+j*8)
+      })
+      id("codes").append(node("span",["Embedding","+ Position","= Input"][i],"small"),strip)
+    })
+    coordinate()
+  }
+  function coordinate() {
+    const i = id("coordinate").valueAsNumber-1
+    const a = trace.embeddings[token][i], b = trace.positions[token][i]
+    beat("encode","Look up the menu code",trace.tokens[token]+" · ID "+trace.ids[token]+" · value "+(i+1),
+      {words:[trace.tokens[token]],ids:[trace.ids[token]],token:trace.tokens[token]})
+    write("dimension",i+1+" / 64")
+    write("values",a.toFixed(5)+" + ("+b.toFixed(5)+") ≈ "+(a+b).toFixed(5))
+    for (const strip of id("codes").querySelectorAll(".strip64")) {
+      for (const cell of strip.children) cell.style.boxShadow=""
+      strip.children[i].style.boxShadow="0 0 0 2px var(--ink)"
+    }
+  }
+  function heatmap(sweep=false) {
+    const m = trace.attention[id("layer").selectedIndex][id("head").selectedIndex]
+    const q = id("query").selectedIndex, row = m[q]
+    const root = id("weights")
+    root.replaceChildren()
+    root.setAttribute("viewBox","0 0 448 369")
+    m.forEach((values,i) => {
+      const y = 23+i*20
+      const g = svg(root,"g",{class:i===q ? "current" : ""})
+      svg(root,"text",{x:111+i*20,y:14,"text-anchor":"middle"},i+1)
+      svg(g,"text",{x:95,y:y+13,"text-anchor":"end"},(i+1)+" "+trace.tokens[i])
+      values.forEach((weight,j) => {
+        const x=102+20*j
+        svg(g,"rect",{x,y,width:18,height:18,rx:2,fill:j>i ? "var(--rule)" : "var(--mint)"})
+        if (j<=i) {
+          const cell = svg(g,"rect",{x,y,width:18,height:18,rx:2,class:"mass",opacity:Math.sqrt(weight)})
+          svg(cell,"title",{},trace.tokens[j]+" · "+pct(weight))
+        }
+      })
+      if (i===q) svg(g,"rect",{x:100,y:y-1,width:342,height:20,fill:"none",stroke:"var(--blue)","stroke-width":2,rx:3})
+      g.onclick = () => { pause(); id("query").selectedIndex=i; heatmap() }
+      if (sweep) motion(g,[{opacity:0},{opacity:1}],i*70)
+    })
+    const sorted = row.slice(0,q+1).map((p,i)=>({p,i})).sort((a,b)=>b.p-a.p)
+    write("queryTitle","Into row "+(q+1)+" · "+trace.tokens[q])
+    const drawing = id("threads")
+    drawing.replaceChildren()
+    const edges = sorted.slice(0,3)
+    beat("search","Check earlier clues",trace.tokens[q]+" gives "+pct(edges[0].p)+" to "+trace.tokens[edges[0].i],
+      {words:edges.map(({i})=>trace.tokens[i])})
+    edges.forEach(({p,i},j) => {
+      const y=86+(j-(edges.length-1)/2)*54
+      svg(drawing,"text",{x:12,y:y-4},(i+1)+" "+trace.tokens[i])
+      svg(drawing,"text",{x:12,y:y+13,class:"number-label"},pct(p))
+      const path = svg(drawing,"path",{d:"M117 "+y+" C175 "+y+" 163 86 221 86",pathLength:1,"stroke-width":1+7*Math.sqrt(p),stroke:"var(--jade)",fill:"none","stroke-linecap":"round"})
+      motion(path,[{strokeDasharray:"0 1"},{strokeDasharray:"1 0"}],(sweep?1200:0)+180*j,660)
+    })
+    svg(drawing,"path",{d:"M216 78l10 8-10 8",fill:"none",stroke:"var(--jade)","stroke-width":3})
+    svg(drawing,"text",{x:235,y:90},(q+1)+" "+trace.tokens[q])
+    id("allWeights").replaceChildren()
+    row.slice(0,q+1).forEach((p,i) => {
+      const tr = node("tr")
+      tr.append(node("th",(i+1)+" · "+trace.tokens[i]),node("td",pct(p)))
+      id("allWeights").append(tr)
+    })
+  }
+  function prediction() {
+    const n=id("step").valueAsNumber
+    const point=generated.steps[n-1]
+    beat("serve",point.token==="<eos>"?"Finish the order":"Hand over the next item",
+      point.token==="<eos>"?"The model chose to stop":"Next token · "+point.token,
+      {action:"chat",step:n,token:point.token,top:point.top})
+    write("stepN",n+" / "+generated.steps.length)
+    write("response",generated.steps.slice(0,n).map(s=>s.token).filter(t=>t!=="<eos>").join(" ") || "(Empty reply)")
+    write("choices","Chose "+point.token+" · Top three — "+point.top.map(t=>t.token+" "+pct(t.p)).join(", "))
+    id("agreement").hidden=n<generated.steps.length
+    write("replyControl",n===generated.steps.length ? "Replay reply" : "Resume reply")
+  }
+  function stopReply() {
+    clearTimeout(replyTimer)
+    replyTimer=null
+    if (id("step").value!==id("step").max) write("replyControl","Resume reply")
+  }
+  function playReply() {
+    const step=id("step")
+    stopReply()
+    prediction()
+    if (step.value===step.max) return
+    write("replyControl","Pause reply")
+    replyTimer=setTimeout(()=>{
+      step.stepUp()
+      playReply()
+    },Math.min(660,8100/generated.steps.length))
+  }
+  function answer() {
+    const hour=id("hour").value
+    id("likely").replaceChildren()
+    trace.top.forEach(({token,p},i) => {
+      const bar=node("i"),fill=node("span",undefined,token===hour?"hit":"")
+      fill.style.width=p*100+"%"
+      bar.append(fill)
+      id("likely").append(node("span",token),bar,node("span",pct(p)))
+      motion(fill,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],i*100,660)
+    })
+    write("hourProbability","Chance of the requested "+hour+" after the supplied opening · "+pct(trace.target_p))
+    write("question",trace.prompt)
+    const matches = trace.generated==="the cafe closes at "+hour+" pm ."
+    write("agreement",matches ? "The full reply matches the expected wording and hour." : "This reply differs from the expected “the cafe closes at "+hour+" pm .”")
+    id("step").max=generated.steps.length
+    id("step").value=reduced.matches ? generated.steps.length : 1
+    playReply()
+  }
+  async function call(route,body,signal) {
+    const cfg={credentials:"omit",mode:"same-origin",cache:"no-store",redirect:"error",signal}
+    if (body) Object.assign(cfg,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    const res=await fetch("api/"+route,cfg)
+    if (route==="report" && res.status===503) return null
+    const data=await res.json()
+    if (!res.ok) throw new Error(data.error)
+    return data
+  }
+  function pause() {
+    play=paused=false
+    for (const animation of frozen) animation.finish()
+    frozen=[]
+    resumeReply=false
+    elapsed=0
+    cancelAnimationFrame(frame)
+    id("elapsed").style.width="0"
+    write("play",view===0 ? "▶ Play text journey" : "▶ Play tour")
+  }
+  function freeze() {
+    cancelAnimationFrame(frame)
+    elapsed=start===null ? 0 : Math.max(0,performance.now()-start)
+    play=false
+    paused=true
+    resumeReply=Boolean(replyTimer)
+    stopReply()
+    frozen=scene().getAnimations({subtree:true})
+    for (const animation of frozen) animation.pause()
+    write("play","▶ Resume tour")
+  }
+  function tick(now) {
+    if (!play) return
+    const ratio=Math.min(1,(now-start)/times[view])
+    id("elapsed").style.width=100*ratio+"%"
+    if (ratio<1) frame=requestAnimationFrame(tick)
+    else if(view<lastScene) render(view+1)
+    else pause()
+  }
+  function updateLinks() {
+    for (const el of id("runs").querySelectorAll("a")) {
+      el.hash=scenes[view]
+    }
+  }
+  async function render(i) {
+    request?.abort()
+    stopReply()
+    const controller = request = new AbortController()
+    const signal = controller.signal
+    view=i
+    start=null
+    cancelAnimationFrame(frame)
+    id("elapsed").style.width="0"
+    document.querySelectorAll("[data-view]").forEach((el,j)=>{
+      if (i===j) el.setAttribute("aria-current","step")
+      else el.removeAttribute("aria-current")
+      id(scenes[j]).hidden=true
+    })
+    id("setup").hidden=id("repeat").hidden=i===0
+    id("prev").disabled=i===0
+    id("next").disabled=i===lastScene
+    write("position",(i+1)+" of "+(lastScene+1)+" · "+titles[i])
+    write("handoff",handoffs[i])
+    write("continue",i===lastScene?"↻ Start again":"Next · "+titles[i+1]+" →")
+    id("status").hidden=true
+    updateLinks()
+    if (i>0) {
+      const data=retrieve()
+      const stage=id("checkpoint").value
+      const identity=data.prompt+stage
+      if (i===1) chunks(data)
+      else {
+        if (identity!==key || i===4 && !generated) {
+          id("status").hidden=false
+          beat("send","Send the order","Read the selected checkpoint",{kind:"guide",action:"request"})
+          write("status","Reading the selected checkpoint…")
+          try {
+            if (key!==identity) {
+              const t=await call("trace",{hour:data.hour,stage},signal)
+              if (signal.aborted) return
+              if (t.prompt!==data.prompt) throw new Error("The trace and selected notice disagree.")
+              trace=t
+              generated=null
+              key=identity
+              choices(id("layer"),t.attention.map((_,j)=>j+1),t.attention.length-1)
+              choices(id("head"),t.attention[0].map((_,j)=>j+1),2)
+              choices(id("query"),t.tokens.map((s,j)=>(j+1)+" · "+s),t.tokens.length-1)
+            }
+            if (i===4 && !generated) {
+              const result=await call("generate",{stage,prompt:trace.prompt,temperature:0},signal)
+              if (signal.aborted) return
+              generated=result
+            }
+            id("status").hidden=true
+          } catch (error) {
+            if (signal.aborted) return
+            pause()
+            beat("error","Pause the order","Could not load this example",{kind:"guide",action:"request"})
+            write("status",error instanceof TypeError ? "The local service could not be reached. Start it and choose Replay." : error.message+" Try Replay.")
+            return
+          }
+        }
+        if (i===2) pieces()
+        if (i===3) heatmap(true)
+        if (i===4) answer()
+      }
+    }
+    scene().hidden=false
+    if (!i) id("practice").showCafe()
+    if (i) reveal(scene(),0)
+    if (paused) freeze()
+    else if (play) {
+      start=performance.now()
+      frame=requestAnimationFrame(tick)
+    }
+  }
+  function go(i) {
+    pause()
+    write("play",i===0 ? "▶ Play text journey" : "▶ Play tour")
+    render(i)
+  }
+  document.querySelectorAll("[data-view]").forEach((el,i)=>el.onclick=()=>go(i))
+  id("prev").onclick=()=>go(view-1)
+  id("next").onclick=()=>go(view+1)
+  id("repeat").onclick=()=>go(view)
+  id("continue").onclick=()=>{go((view+1)%(lastScene+1));id("route").scrollIntoView({block:"start"})}
+  id("play").onclick=()=>{
+    if (play) return freeze()
+    play=true
+    write("play","Ⅱ Pause tour")
+    if (!paused) return render(view===0||view===lastScene?1:view)
+    paused=false
+    if (resumeReply) playReply()
+    resumeReply=false
+    for (const animation of frozen) animation.play()
+    frozen=[]
+    if (start===null) return
+    start=performance.now()-elapsed
+    frame=requestAnimationFrame(tick)
+  }
+  id("stage").addEventListener("input",pause)
+  id("stage").addEventListener("click",pause)
+  document.addEventListener("visibilitychange",()=>{
+    if (!document.hidden) return
+    if (play) freeze()
+    else stopReply()
+  })
+  id("coordinate").oninput=coordinate
+  id("layer").onchange=id("head").onchange=id("query").onchange=()=>heatmap()
+  id("step").oninput=()=>{stopReply(); prediction()}
+  id("replyControl").onclick=()=>{
+    if (replyTimer) return stopReply()
+    if (id("step").value===id("step").max) id("step").value=1
+    playReply()
+  }
+  choices(id("hour"),Array.from({length:12},(_,i)=>i+1+" pm"),7)
+  Array.from(id("hour").options).forEach((o,i)=>o.value=i+1)
+  id("checkpoint").onchange=id("hour").onchange=()=>go(view)
+  function practiceOnly() {
+    lastScene=1
+    id("firstRun").hidden=false
+    id("checkpoint").parentElement.hidden=true
+    handoffs[1]="Try a different closing hour. Does the search still pick the right notice?"
+    document.querySelectorAll("[data-view]").forEach((button,i)=>{
+      button.disabled=i>lastScene
+      if (button.disabled) button.setAttribute("aria-describedby","firstRun")
+    })
+  }
+  call("report",null,AbortSignal.timeout(10000)).then(data=>{
+    if (!Number.isInteger(data?.steps)) return practiceOnly()
+    write("runName","Saved run · "+data.steps+" updates")
+    for (const option of (data.runs || []).sort((a,b)=>a.steps-b.steps)) {
+      if (!["/","/short/","/validation/"].includes(option.href)) continue
+      const el=node("a",option.steps+" steps")
+      el.href=option.href+"studio"
+      if (el.pathname===location.pathname) el.setAttribute("aria-current","page")
+      id("runs").append(el)
+    }
+    updateLinks()
+  }).catch(()=>{
+    practiceOnly()
+    id("firstRun").prepend("The training report is unavailable. Check the local server and reload. ")
+  }).finally(()=>{
+    id("route").inert=document.querySelector(".transport").inert=false
+    id("continue").parentElement.hidden=false
+    go(Math.min(lastScene,Math.max(0,scenes.indexOf(location.hash.slice(1)))))
+  })
+})()
+</script>
+</body>
+</html>
