@@ -18,7 +18,7 @@ The model reads pieces of text called **tokens**. A token ID works like an item 
 2. Select **Inspect the first guess**. The model sees the sequence up to `<answer>`. The bar shows the probability of `mira`, even if another token leads. Drag **Training phase** through the four pictures or select one directly. At **Guess next tokens**, compare the model’s top guess with the target. Choose **Adjust once (+1 step)** to train.
 3. Compare the bar, the winning guess, and **Training loss**. Loss averages the penalty for unlikely correct tokens across all the cards. One update can lower the average while making a particular guess worse. A higher probability for `mira` can still leave it in second place.
 4. Under **More steps**, try **+5**, **+30**, or **+120**. Replay an earlier point on the chart. The chart shows the recorded score and the weights stay at the latest step.
-5. In **Chat**, ask the first question. Select a prediction to see its leading alternatives. Switch attention heads to see which earlier tokens each head weighted. One head gives a partial view of the calculation.
+5. Choose **Chat now**, select `Who keeps the light?` and press **Send**. That’s **inference**. The model uses its current weights to predict one token at a time. The step count stays the same. Select a prediction to see its leading alternatives. Switch attention heads to see which earlier tokens each head weighted. One head gives a partial view of the calculation.
 
 **Bring your own cards.** Use **Paste or import several examples** and **Add rows to examples**. Paste two columns without headers, or choose a UTF-8 `.tsv` or `.txt` file up to 64 KiB. Each line needs one tab between the question and the answer. See the [limits](reference.md#limits) before preparing a large set.
 
@@ -45,13 +45,15 @@ Looking back leaves the model’s current weights intact. The timeline holds up 
 
 ## Context and corrections
 
-Think of a note that says “oat milk” on one order slip. What happens on the next order when you leave the note off?
+Think of a note that says “oat milk” on one order slip. What happens on the next order when you leave the note off? Try the same idea with the lighthouse cards.
 
 1. With the lighthouse model, ask `Which boat is red?` and then type `Which boat is blue?`. Toggle **Include recent chat** and compare the prompt previews. Your new question gets space first. The browser can prepend earlier questions and short replies that fit. Send the second question.
-2. Select its turn under **Your chat** and choose **Correct this reply**. The app excludes that reply from future context. Its question can still carry forward. Use a self-contained question and enter the desired answer, `Sun`.
-3. Choose **Try context only**. The model gets the question alone, the same question with a clue, then the question alone again. The weights stay fixed. Did the reply change only while the clue was present?
-4. Choose **Teach once** to make one real update. The server asks the question alone before and after training on the answer and stop token. **Answer loss** measures the correction. The **Teach** chart still measures the original cards. Check both.
-5. Turn off **Include recent chat** and **Search documents** if visible. Ask the blue boat question again, then ask about the red boat. Did the update help one and hurt the other? Try a different wording and check for unfamiliar tokens.
+2. Check the blue boat reply against `Sun`. If it missed, select that turn under **Your chat** and choose **Correct this reply**. This excludes the reply from future context. Its question can still carry forward. Keep `Which boat is blue?` as the **Stand-alone question** and enter `Sun` under **Correct answer**.
+3. Choose **Try context only**. Leave **Optional clue** empty to use `Sun` as the clue. Compare the question alone, the question with the clue and the question alone again. All three use the same weights. Did a better answer disappear with the clue?
+4. Choose **Teach once**. It asks the question alone, adjusts the weights once using the correct answer and stop token, then asks the same question alone again. **Answer loss** measures the penalty on that correction. **Training loss** in **Teach** averages over the original cards. Lower is better, and the two measures can move in different directions.
+5. Turn off **Include recent chat** and **Search documents** if visible. Remove any attached passage. Send the blue boat question again, then ask about the red boat. Did the update help one and hurt the other? **Replay** lets you inspect a saved prediction. **Send** makes a fresh one.
+
+**Still wrong?** A lower loss can mean `sun` gained ground while `moon` still won. Check the leading tokens. If you see `<unk>`, the model lacked that word when it built its vocabulary. Check the cards for missing words or conflicting answers to the same question before spending more steps.
 
 **Clear context** preserves weights and replays. A correction changes this session's weights while the original training rows stay the same. More practice on those rows can undo the change. To teach new words or change a card for the next build, use **Edit training examples**, review the proposed rows, and confirm the reset. Copy your cards somewhere safe before leaving the tab.
 
@@ -61,7 +63,7 @@ Open [Request lab](http://127.0.0.1:8778/new#requests) in a new tab, or choose *
 
 1. Preview a practice card and choose **Use 30 examples**. Build the random model. Under **Teach**, try **More steps** and **+30**. Use **Request lab** by the step count to return to the same table.
 2. Under **Ask questions**, choose `c7`. Its venue is blank. Ask `What is missing?`, then `And next?`. Read the input preview before each send. Which words did the second question inherit from the model’s first answer?
-3. Under **Check results**, run the checks. Look separately at form details, the next question and the predicted team. Return to **Teach**, add **+120** and repeat. If the team improves while the next question gets worse, which training cases would help you investigate?
+3. Under **Check results**, choose **Run checks**. Use **Learn from the first miss** to [practice on a similar training form](request-lab.md#learn-from-a-miss). Retry the original question and rerun all checks to see which other answers changed.
 
 Each lab question uses the visible prompt. Regular Chat history and document search stay separate. Open **Chat** and look under **All replies** for the token-by-token replay of a lab answer.
 

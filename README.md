@@ -34,7 +34,10 @@ For a shorter first run, try the lighthouse questions.
 1. Choose **Try the lighthouse sample**. Find the answer to “Which boat is blue?” on the practice cards.
 2. Choose **Build random model**. This creates a vocabulary and random weights. At step 0, choose **Inspect the first guess**.
 3. The green bar tracks the first token of the first answer, `mira`. Predict which way it will move. Select **Adjust once (+1 step)** and check your prediction. Try **More steps** to see how the scores change.
-4. Select **Chat now**, ask `Which boat is blue?`, and choose **Send**. Compare the reply with the card. Use **Replay** to see each prediction. A mistake is a useful result.
+4. Select **Chat now**, ask `Which boat is blue?` and choose **Send**. This is **inference**. The model uses its current weights to answer. Check that the step count stays the same.
+5. Expected `Sun` and got something else? Choose **Correct this reply**, enter `Sun` and select **Try context only**. See what happens when the clue disappears. Then choose **Teach once** and compare the replies [before and after one update](docs/workshop.md#context-and-corrections).
+
+For a miss on a reserved form, [practice on a similar training form](docs/request-lab.md#learn-from-a-miss) and retry the original question without a clue.
 
 **Want a closer look?** Drag the [scene timeline](docs/workshop.md#follow-the-pictures) beside the event counter or use **Back** and **Next**. Read across **The café**, **In the app** and **Numbers**. When the barista turns the dials, the training diagram shows the update and the numbers show how much the loss changed.
 

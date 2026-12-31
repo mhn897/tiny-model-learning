@@ -63,8 +63,10 @@
     return rows
   }
 
+  const missingField = row => row.venue === '-' ? 'venue' : row.time === '-' ? 'time' : 'nothing'
+
   function expected(row,i) {
-    const missing = row.venue === '-' ? 'venue' : row.time === '-' ? 'time' : 'nothing'
+    const missing = missingField(row)
     const next = missing === 'venue' ? questions[0] : missing === 'time' ? questions[1] : 'ready'
     return [row.venue === '-' ? 'unknown' : row.venue,row.time === '-' ? 'unknown' : row.time,missing,next,row.team][i]
   }
@@ -101,6 +103,27 @@
     })
   }
 
+  function practiceCard(rows,row,i) {
+    if (row?.split !== 'check' || !rows.includes(row) || !Number.isInteger(i) || !questions[i] || (i === 4 && !row.team)) return null
+    const fields = ['venue','time','size','service']
+    let closest, changes, best = Infinity
+    for (const candidate of rows) {
+      if (candidate.split !== 'train') continue
+      const different = fields.filter(field => candidate[field] !== row[field])
+      if (!different.length) return null
+      const distance = different.length + (missingField(candidate) === missingField(row) ? 0 : fields.length)
+      if (distance >= best) continue
+      best = distance
+      closest = candidate
+      changes = different
+    }
+    if (!closest) return null
+    return {
+      origin:row.id,source:closest.id,card:training([closest])[i],
+      changes:changes.map(field => field+' '+printable(row[field])+' → '+printable(closest[field]))
+    }
+  }
+
   function matches(result,answer) {
     return typeof result?.text === 'string' && Array.isArray(result.steps) && result.steps.at(-1)?.token === '<eos>' &&
       tokens(result.text).join(' ') === tokens(answer).join(' ')
@@ -111,7 +134,7 @@
     return train.filter(row => row.team === 'events').length > train.length / 2 ? 'events' : 'counter'
   }
 
-  const api = {sample,parse,questions,expected,prompt,training,matches,baseline,tokens}
+  const api = {sample,parse,questions,expected,prompt,training,practiceCard,matches,baseline,tokens}
   if (typeof module !== 'undefined') module.exports = api
   else window.RequestData = api
 })()

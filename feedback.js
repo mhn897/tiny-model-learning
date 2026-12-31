@@ -23,6 +23,15 @@
       .fb-bits:empty,.fb-box p:empty{display:none}
       .fb-muted{font-size:14px;color:var(--muted)}
       .fb-alert{font-size:14px;color:var(--warm)}
+      #fbGuide{display:flex;flex-wrap:wrap;gap:5px;list-style:none;padding:0;margin-bottom:6px}
+      #fbGuide li{padding:4px 9px;border-radius:7px;background:var(--paper);font-size:14px;color:var(--muted)}
+      #fbGuide [aria-current]{color:var(--card);background:var(--blue);font-weight:650}
+      #fbCue{font-size:15px}
+      #chat.fb-practice :is(#question,#suggest,#chatVectors,#fbContext,#fbTurns){display:none}
+      #fbPractice{scroll-margin-block:14px;color:var(--blue);margin-bottom:10px}
+      #fbContext{margin-top:12px}
+      #fbTurns{gap:10px}
+      #fbBack{justify-self:start}
       #fbPick{max-width:min(100%,46ch);text-overflow:ellipsis;font-size:15px}
       .fb-exchange{display:grid;grid-template-columns:1fr 1.4fr;gap:10px 20px}
       .fb-exchange p{white-space:pre-wrap;font:21px/1.3 var(--serif);margin-top:2px}
@@ -30,7 +39,9 @@
       #fbEditor{padding-top:15px;border-top:1px dashed var(--line)}
       #fbEditor .fb-fields{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
       #fbEditor .fb-fields label{display:grid;align-content:start;gap:5px;font-size:14px;color:var(--blue);font-weight:650}
-      #fbEditor input{color:var(--ink);font-size:16px;font-weight:400}
+      #fbEditor :is(input,textarea){color:var(--ink);font-size:16px;font-weight:400}
+      #fbQuestion{field-sizing:content;line-height:1.45;resize:vertical}
+      #fbEditor :is(input,textarea):read-only{background:var(--paper);border-style:dashed}
       #fbEditor .fb-fields label:nth-child(2){color:var(--jade)}
       .fb-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .fb-choice>div,.fb-stage{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px 15px;background:var(--card);border:1px solid var(--rule);border-radius:12px}
@@ -64,7 +75,15 @@
       @media(max-width:760px){#fbEditor .fb-fields,.fb-choice,.fb-exchange{grid-template-columns:minmax(0,1fr)}.fb-box{padding:12px}}
       @media(prefers-reduced-motion:reduce){#fbFlow *{animation:none!important}}
     </style>
-    <div class="fb-box">
+    <div id="fbPractice" tabindex="-1" hidden>
+      <h3 id="fbSource"></h3>
+      <p class="fb-muted" id="fbOrigin"></p>
+    </div>
+    <ol id="fbGuide" aria-label="From prediction to practice">
+      <li>1 · Predict</li><li>2 · Check</li><li>3 · Try a clue</li><li>4 · Teach once</li><li>5 · Check again</li>
+    </ol>
+    <p id="fbCue" role="status"></p>
+    <div class="fb-box" id="fbContext">
       <div class="row">
         <label class="fb-toggle"><input id="fbInclude" type="checkbox" checked>Include recent chat</label>
         <div class="row start"><span class="tag" id="fbBudget"></span><button type="button" id="fbClear" class="text">Clear context</button></div>
@@ -84,41 +103,44 @@
     </div>`
   const editor = `
     <div class="fb-box" id="fbHistory" hidden>
-      <div class="row">
-        <div class="row start"><span class="tag">Your chat</span><select id="fbPick" aria-label="Choose a chat reply"></select></div>
-        <button type="button" id="fbFix" class="soft" aria-expanded="false" aria-controls="fbEditor">Correct this reply</button>
-      </div>
-      <div class="fb-exchange">
-        <div><small>You asked</small><p id="fbAsked"></p></div>
-        <div><small id="fbWhen"></small><p id="fbReply"></p></div>
-      </div>
-      <div class="row">
-        <details id="fbDetails" class="fb-muted"><summary>Original input with context</summary><p id="fbOriginal"></p></details>
-        <p class="fb-muted" id="fbUsed"></p>
-        <button type="button" id="fbUndo" class="text">Undo exclusion</button>
+      <div class="stack" id="fbTurns">
+        <div class="row">
+          <div class="row start"><span class="tag">Your chat</span><select id="fbPick" aria-label="Choose a chat reply"></select></div>
+          <button type="button" id="fbFix" class="soft" aria-expanded="false" aria-controls="fbEditor">Correct this reply</button>
+        </div>
+        <div class="fb-exchange">
+          <div><small>You asked</small><p id="fbAsked"></p></div>
+          <div><small id="fbWhen"></small><p id="fbReply"></p></div>
+        </div>
+        <p class="fb-muted" id="fbExpected"></p>
+        <div class="row">
+          <details id="fbDetails" class="fb-muted"><summary>Original input with context</summary><p id="fbOriginal"></p></details>
+          <p class="fb-muted" id="fbUsed"></p>
+          <button type="button" id="fbUndo" class="text">Undo exclusion</button>
+        </div>
       </div>
       <div class="stack" id="fbEditor" hidden>
         <div>
           <h3>Can a correction change the next answer?</h3>
-          <p class="fb-muted">Is it enough to write “oat milk” on one order, or does the barista need practice? Both tests start with your question alone. Add any missing details here because the tests leave out chat history.</p>
+          <p class="fb-muted">Is it enough to write “oat milk” on one order, or does the barista need practice? Both tests leave out chat history and documents.</p>
         </div>
         <div class="fb-fields">
-          <label>Stand-alone question<input type="text" id="fbQuestion" autocomplete="off"></label>
+          <label>Stand-alone question<textarea id="fbQuestion" rows="1" autocomplete="off"></textarea></label>
           <label>Correct answer<input type="text" id="fbAnswer" placeholder="What should it say?" autocomplete="off"></label>
           <label>Optional clue<input type="text" id="fbClue" placeholder="Uses your correction" autocomplete="off"></label>
         </div>
         <p class="fb-alert" id="fbLimits"></p>
         <div class="fb-choice">
           <div>
-            <b>1 · Change the input</b>
+            <b>Change the input</b>
             <p class="fb-muted">Write a reminder on the middle slip only. Compare all three replies. The model’s settings (weights) stay fixed. A match could be copying the clue.</p>
             <div id="fbPreview" hidden><b id="fbClueSize"></b><span id="fbClueText"></span></div>
             <p class="fb-alert" id="fbTryNote"></p>
             <button type="button" id="fbTry" class="primary">Try context only</button>
           </div>
           <div>
-            <b>2 · Change the model</b>
-            <p class="fb-muted">Run one practice order. The model adjusts its weights using your question and correction, without the clue. Later training on the original examples may undo this step.</p>
+            <b>Change the model</b>
+            <p class="fb-muted">Teach once adjusts the weights for this run only, using the question and answer without the clue. The next reply might still be wrong. Future builds start fresh.</p>
             <p class="fb-alert" id="fbTeachNote"></p>
             <button type="button" id="fbPrepare" class="text">Edit training examples →</button>
             <button type="button" id="fbTeach" class="teal">Teach once</button>
@@ -131,6 +153,7 @@
           <p class="fb-muted" id="fbTransfer"></p>
         </div>
         <p id="fbError" class="fb-alert" role="alert"></p>
+        <button type="button" id="fbBack" class="soft" hidden>← Back to retry</button>
       </div>
     </div>`
   const icons = {
@@ -218,12 +241,70 @@
     const question = el('fbQuestion')
     const answer = el('fbAnswer')
     const clue = el('fbClue')
+    const emptyProgress = el('correctionProgress').cloneNode(true)
     const history = []
     let step = 0, vocab = new Set(), examples = [], busy = false, offline = false
     let running = false, cleared = 0, version = 0, savedHint
-    let draft
+    let draft, lesson, stage
     const selected = () => history[Number(pick.value)]
     const missing = text => [...new Set(tokens(text).filter(token => !vocab.has(token)))]
+    function guide(next) {
+      stage = next
+      const steps = el('fbGuide').children
+      for (const item of steps) item.removeAttribute('aria-current')
+      steps[stage].setAttribute('aria-current','step')
+      write('fbCue',[
+        'Pick a question below and guess the answer before you send. This is inference. Like a barista filling an order, the model uses what it knows. It predicts one piece at a time without learning.',
+        'Check the reply against the order. If it missed, choose “Correct this reply” below. Asking alone leaves the model unchanged.',
+        'Try context only. A clue is a note on one order. Leave it blank to use the correct answer as the note.',
+        'Teach once gives the barista one practice order. Check the next reply without the note.',
+        lesson ? 'Compare both replies and the loss below. Go back to retry the original form without a clue.' :
+          'Compare both replies and the loss below. Then try a different question to see what carried over.'
+      ][stage])
+    }
+    guide(0)
+    function practice({prompt,answer:target,source,origin,back}) {
+      if (busy || offline || running || lesson || !source || !origin || source === origin || typeof back !== 'function' ||
+          !examples.some(row => row.prompt === prompt && row.answer === target)) return false
+      const progress = el('correctionProgress')
+      lesson = {prompt,target,back,progress,savedHint,stage,hidden:el('fbEditor').hidden,
+        question:question.value,answer:answer.value,clue:clue.value,error:el('fbError').textContent}
+      progress.replaceWith(emptyProgress.cloneNode(true))
+      savedHint = null
+      question.value = prompt
+      question.rows = 6
+      answer.value = target
+      clue.value = ''
+      question.readOnly = answer.readOnly = true
+      el('chat').classList.add('fb-practice')
+      el('fbHistory').hidden = el('fbEditor').hidden = el('fbPractice').hidden = el('fbBack').hidden = false
+      write('fbSource','Practice with training form ' + source)
+      write('fbOrigin','Keep form ' + origin + ' for the retry. Only this training card can be taught here. Your chat stays separate.')
+      invalidate()
+      correctionBeat()
+      el('fbPractice').focus({preventScroll:true})
+      el('fbPractice').scrollIntoView({block:'start'})
+      return true
+    }
+    function leavePractice() {
+      if (!lesson || running) return
+      const saved = lesson
+      lesson = null
+      el('chat').classList.remove('fb-practice')
+      el('fbPractice').hidden = el('fbBack').hidden = true
+      el('fbHistory').hidden = !history.length
+      el('fbEditor').hidden = saved.hidden
+      question.readOnly = answer.readOnly = false
+      question.value = saved.question
+      question.rows = 1
+      answer.value = saved.answer
+      clue.value = saved.clue
+      savedHint = saved.savedHint
+      el('correctionProgress').replaceWith(saved.progress)
+      write('fbError',saved.error)
+      guide(saved.stage)
+      controls()
+    }
     function pack(current) {
       const pieces = []
       if (draft) pieces.push({type:'passage',text:draft.passage})
@@ -268,7 +349,7 @@
       write('fbPacking',draft ? 'The orange passage replaces recent chat on this slip. ' +
         (draft.automatic ? 'Editing searches again. ' : 'Editing removes this passage. ') + 'Compare the reply with the original text.' :
         !include.checked ? 'Recent chat is off. Only your new question is on this slip.' :
-        history.length === cleared ? 'Each send gets a fresh order slip. You can carry earlier words forward. Sending a message leaves the model unchanged.' :
+        history.length === cleared ? 'Each send gets a fresh order slip. You can carry earlier words forward.' :
         (current ? 'Going in' : 'Available before you type') + ' · ' + kept + ' earlier question' + (kept === 1 ? '' : 's') +
         ' · ' + replies + (replies === 1 ? ' reply' : ' replies') +
         (dropped ? ' · ' + dropped + ' older turn' + (dropped === 1 ? '' : 's') + ' left out' : '') +
@@ -289,13 +370,14 @@
       preview()
     }
     function values() {
-      const prompt = question.value.trim()
-      const target = answer.value.trim()
+      const prompt = lesson?.prompt ?? question.value.trim()
+      const target = lesson?.target ?? answer.value.trim()
       return {prompt,answer:target,clue:clue.value.trim() || target,step}
     }
     function controls() {
       const locked = busy || running
-      for (const input of [pick,question,answer,clue,el('fbFix'),el('fbUndo')]) input.disabled = locked
+      for (const input of [pick,el('fbFix'),el('fbUndo')]) input.disabled = locked || !!lesson
+      for (const input of [question,answer,clue,el('fbBack')]) input.disabled = locked
       const {prompt,answer:target,clue:hint} = values()
       const combined = hint + ' ' + prompt
       const unknown = missing(prompt + ' ' + target)
@@ -318,7 +400,7 @@
         unknown.length > 0 && 'New pieces · ' + unknown.join(', ') + '. Add them to examples and rebuild to teach them.',
         step >= 600 && 'All 600 steps used. Start a new model to teach again.'
       ].filter(Boolean).join(' '))
-      el('fbPrepare').hidden = !valid || (!conflict && !unknown.length)
+      el('fbPrepare').hidden = !!lesson || !valid || (!conflict && !unknown.length)
       el('fbPrepare').disabled = locked || offline
       el('fbTry').disabled = locked || offline || !valid || !!contextIssue
       el('fbTeach').disabled = locked || offline || !valid || !!unknown.length || step >= 600
@@ -338,6 +420,7 @@
       el('fbEditor').hidden = !open
       el('fbFix').setAttribute('aria-expanded',open)
       write('fbFix',open ? 'Close correction' : 'Correct this reply')
+      guide(open ? 2 : 1)
       if (open) {
         selected().rejected = true
         answer.focus()
@@ -347,6 +430,7 @@
     function invalidate() {
       el('correctionProgress').hidden = true
       write('fbError','')
+      if (!el('fbEditor').hidden) guide(2)
       controls()
     }
     function select() {
@@ -358,14 +442,20 @@
       el('fbDetails').open = false
       write('fbOriginal',turn.prompt)
       question.value = turn.question
-      answer.value = clue.value = ''
+      answer.value = turn.expected || ''
+      clue.value = ''
+      write('fbExpected',turn.expected ? 'Training card · “' + turn.expected + '” · ' +
+        (turn.match ? 'Exact match and stop.' : 'Different. Open “Correct this reply” to try the card’s answer.') : '')
       savedHint = null
       openEditor(false)
       invalidate()
     }
     function record({question,prompt,data}) {
+      if (lesson) return
       draft = null
-      history.push({question,prompt,reply:data.text,step:data.step,eligible:!!safeReply(data),rejected:false})
+      const expected = prompt === question && examples.find(row => row.prompt === question)?.answer
+      const match = expected && stopped(data) && normalized(expected) === normalized(data.text)
+      history.push({question,prompt,reply:data.text,step:data.step,eligible:!!safeReply(data),rejected:false,expected,match})
       const index = history.length - 1
       const label = question.length > 54 ? question.slice(0,54) + '…' : question
       pick.prepend(new Option('Turn ' + (index + 1) + ' · ' + label,String(index)))
@@ -377,13 +467,15 @@
       draft = null
       version++
       running = false
+      leavePractice()
       history.length = cleared = 0
       savedHint = null
       include.checked = true
       pick.replaceChildren()
       question.value = answer.value = clue.value = ''
-      for (const id of ['fbAsked','fbWhen','fbReply','fbOriginal','fbFlow','fbLesson','fbTransfer','fbUsed']) write(id,'')
+      for (const id of ['fbAsked','fbWhen','fbReply','fbExpected','fbSource','fbOrigin','fbOriginal','fbFlow','fbLesson','fbTransfer','fbUsed']) write(id,'')
       el('fbHistory').hidden = el('fbEditor').hidden = true
+      guide(0)
       invalidate()
       preview()
     }
@@ -399,17 +491,22 @@
     function explain({before,withClue,after,feedback},target) {
       const same = a => before.text === a.text && stopped(before) === stopped(a)
       if (feedback) {
-        const direction = feedback.after < feedback.before ? 'fell' : feedback.after > feedback.before ? 'rose' : 'stayed flat'
+        const direction = feedback.after < feedback.before ? 'fell. The correct pieces became less surprising on average.' :
+          feedback.after > feedback.before ? 'rose. The correct pieces became more surprising on average.' : 'stayed flat.'
         const changed = same(after) ? 'The reply stayed the same. A shift in scores may leave the top choice unchanged.' :
           stopped(after) && after.text === normalized(target) ? 'The new reply matches your correction, even without a clue.' :
             'The reply changed, but still misses your target.'
-        write('fbLesson','One weight update. Answer loss ' + direction + '. ' + changed)
-        write('fbTransfer','Imagine covering the next word on the correct order, guessing it and then revealing it. Loss measures surprise at each correct piece, including the stop signal. Turn off recent chat and document search. Try a reworded question, then an unrelated one to check for side effects.')
+        write('fbLesson','One weight update. Answer loss ' + direction + ' ' + changed)
+        write('fbTransfer','Loss measures surprise at each correct piece, including the stop signal. ' + (lesson ?
+          'Choose Back to retry to see whether that practice helped with the original form. It could still miss.' :
+          'Turn off recent chat and document search. Try a reworded question, then an unrelated one to check for side effects.'))
+        guide(4)
       } else {
         write('fbLesson',(same(withClue) ? 'The clue left the reply unchanged.' : 'The clue changed the reply.') +
           (same(after) ? ' Remove the clue and you get the original reply.' : ' The final reply differs from the first. Check the replays.') +
           ' All three used the same weights.')
         write('fbTransfer','Only the middle slip had a reminder. Keep these fields and choose Teach once to test what changes after one practice order.')
+        guide(3)
       }
       el('fbLesson').scrollIntoView({block:'nearest'})
     }
@@ -420,6 +517,7 @@
       const key = JSON.stringify([prompt,clue,answer,step])
       const prior = teach && savedHint?.key === key ? savedHint.reply : null
       running = true
+      guide(teach ? 3 : 2)
       controls()
       preview()
       write('fbError','')
@@ -509,11 +607,18 @@
       contextBeat()
     }
     for (const field of [question,answer,clue]) field.oninput = () => {
+      if (field === question && question.value.includes('\n')) question.value = question.value.replaceAll('\n',' ')
       invalidate()
       correctionBeat(field)
     }
     el('fbTry').onclick = () => compare(false)
     el('fbTeach').onclick = () => compare(true)
+    el('fbBack').onclick = () => {
+      if (busy || running || !lesson) return
+      const {back} = lesson
+      leavePractice()
+      back()
+    }
     el('fbPrepare').onclick = async () => {
       const {prompt,answer} = values()
       write('fbError','')
@@ -523,6 +628,7 @@
         write('fbError',error.message)
       }
     }
-    return {update,reset,record,attach,detach,source:() => draft?.source,automatic:() => draft?.automatic,prompt:question => pack(question).text}
+    return {update,reset,record,attach,detach,practice,leavePractice,practicing:() => !!lesson,
+      source:() => draft?.source,automatic:() => draft?.automatic,prompt:question => pack(question).text}
   }
 })()

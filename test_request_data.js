@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {sample,parse,questions,expected,prompt,training,matches,baseline} = require('./request-data.js')
+const {sample,parse,questions,expected,prompt,training,practiceCard,matches,baseline} = require('./request-data.js')
 require('./document-core.js')
 const {tokens} = globalThis.DocumentCore
 const [header,first,...rest] = sample.split('\n')
@@ -121,6 +121,61 @@ test('the majority baseline ignores checks and resolves ties consistently',() =>
   assert.equal(baseline(rows.toReversed()),'counter')
   assert.equal(baseline(rows.filter(row => row.split === 'train' || row.team === 'events')),'counter')
   assert.equal(baseline(rows.slice(1)),'events')
+})
+
+test('each missed question can practice a different order from the actual training cards',() => {
+  const rows = parse(sample)
+  const cards = training(rows)
+  for (const row of rows.filter(r => r.split === 'check')) {
+    for (const i of questions.keys()) {
+      const pick = practiceCard(rows,row,i)
+      const source = rows.find(r => r.id === pick.source)
+      assert.equal(source.split,'train')
+      assert.equal(pick.origin,row.id)
+      assert.deepEqual(pick.card,training([source])[i])
+      assert.ok(cards.some(c => c.prompt === pick.card.prompt && c.answer === pick.card.answer))
+      assert.ok(!pick.card.prompt.startsWith(prompt(row,questions[i]).split(' ').slice(0,8).join(' ')))
+      assert.ok(pick.changes.length)
+    }
+  }
+  const pick = practiceCard(rows,rows[6],4)
+  assert.equal(pick.source,'c4')
+  assert.deepEqual(pick.changes,['size small → large'])
+  assert.equal(pick.card.answer,'events')
+  assert.equal(expected(rows[6],4),'counter')
+})
+
+test('practice prioritizes the same blank, then shared fields and then table order, regardless of IDs and teams',() => {
+  const rows = parse(tsv(lines[0],lines[2],lines[6]))
+  const row = rows[2]
+  assert.equal(practiceCard(rows,row,2).source,'c3')
+  rows.splice(1,1)
+  const fallback = practiceCard(rows,row,3)
+  assert.equal(fallback.source,'c1')
+  assert.match(fallback.card.prompt,/what is missing \? nothing and next \?$/)
+  assert.equal(fallback.card.answer,'ready')
+  const all = parse(sample)
+  const tied = all.at(-1)
+  assert.equal(practiceCard(all,tied,4).source,'c1')
+  all[0].id = 'zzz'
+  tied.id = 'aaa'
+  tied.team = 'counter'
+  assert.equal(practiceCard(all,tied,4).source,'zzz')
+  assert.equal(practiceCard(all.toReversed(),tied,4).source,'c2')
+})
+
+test('training rows, personal orders, duplicate forms and unscored questions cannot start practice',() => {
+  const rows = parse(sample)
+  const check = rows[6]
+  for (const index of [-1,5,null,'0']) assert.equal(practiceCard(rows,check,index),null)
+  for (const row of [null,rows[0],{...check,split:undefined}]) {
+    assert.equal(practiceCard(rows,row,4),null)
+  }
+  assert.equal(practiceCard([check],check,0),null)
+  check.team = undefined
+  assert.equal(practiceCard(rows,check,4),null)
+  check.venue = 'hall'
+  assert.equal(practiceCard(rows,check,2),null)
 })
 
 test('the pinned request guide explains held-out orders and counts questions per form',() => {

@@ -404,6 +404,7 @@ footer{padding:18px 0 30px}
           <button id="chatNow" class="teal">Chat now →</button>
         </div>
       </div>
+      <p class="small"><strong>Try inference.</strong> Choose <strong>Chat now</strong>, pick a question and press <strong>Send</strong>. The model answers without changing its weights. If it misses, choose <strong>Correct this reply</strong>.</p>
       <div id="lesson">
         <div class="stack">
           <p class="small">Drag through one step or pick a picture. Exploring the phases leaves the weights alone.</p>
@@ -537,6 +538,7 @@ footer{padding:18px 0 30px}
   let model, dispose, selected, tick, current, page = 0, picture = 0
   let busy = false, offline = false, scores = [], replies = [], reference
   let vectors, inference, requestLab, embeddingRows = []
+  let practiceCard, chatCorrected = false
   let documents, returnPage = 0, returnRequests = false
   let pinned, progressScores, displayed, displayedPage, livePoint, replyNumber = 0
   const replyIds = new WeakMap()
@@ -596,7 +598,7 @@ footer{padding:18px 0 30px}
     shown('openDocuments', !!documents && page !== 5)
     shown('docBack', page === 5)
     $('openDocuments').disabled = $('docBack').disabled = busy
-    documents?.update({page,model:!!model,busy,offline,step:step(),vocab:model?.vocab || empty,rows:embeddingRows})
+    documents?.update({page:practiceCard ? null : page,model:!!model,busy,offline,step:step(),vocab:model?.vocab || empty,rows:embeddingRows})
     pages.forEach((el,i) => {
       el.disabled = busy || (!model && i > 0 && i !== 4)
       if (i === page) el.setAttribute('aria-current','step')
@@ -615,7 +617,7 @@ footer{padding:18px 0 30px}
     feedback?.update({step:step(),vocab:model?.vocab || empty,examples:model?.examples || empty,busy,offline})
     if (page === 4 && !inRequestLab()) updateExplorers()
     requestLab?.update({active:inRequestLab(),model:!!model,step:step(),examples:model?.examples || empty,
-      vocab:model?.vocab || empty,busy,offline,corrected:!!corrections.size})
+      vocab:model?.vocab || empty,busy,offline,corrected:chatCorrected})
   }
   function tickets(box, tokens, ids, divider) {
     box.replaceChildren()
@@ -866,6 +868,10 @@ footer{padding:18px 0 30px}
   }
   function show(i, introduce = true, requests = false) {
     if (i === 4 && !inference) return
+    if (page === 3) {
+      practiceCard = null
+      feedback?.leavePractice?.()
+    }
     page = i
     stop()
     if (requests) {
@@ -926,6 +932,23 @@ footer{padding:18px 0 30px}
     if (error) throw error
     return result
   }
+  function practiceRequest({prompt,answer,source,origin,back}) {
+    if (busy || offline || !model || !inRequestLab() || !feedback?.practice || typeof back !== 'function') return false
+    if (!source || !origin || source === origin) return false
+    if (!model.examples.some(pair => pair.prompt === prompt && pair.answer === answer)) return false
+    const card = {prompt,answer}
+    function returnToLab() {
+      if (busy || page !== 3 || practiceCard !== card) return false
+      show(4,true,true)
+      back()
+      return true
+    }
+    practiceCard = card
+    show(3,false)
+    if (feedback.practice({...card,source,origin,back:returnToLab})) return true
+    show(4,true,true)
+    return false
+  }
   async function comparePrompts(prompts,onReply) {
     if (busy || offline || !model || page !== 4) throw new Error('Open an available model to compare prompts.')
     if (!Array.isArray(prompts) || prompts.length < 1 || prompts.length > 3 ||
@@ -946,6 +969,8 @@ footer{padding:18px 0 30px}
   }
   async function experiment({prompt,clue,answer,teach,step:expected},onEvent) {
     if (busy || offline || !model || page !== 3) throw new Error('Open an available model in Chat first.')
+    if (practiceCard && (prompt !== practiceCard.prompt || answer !== practiceCard.answer))
+      throw new Error('Return to the Request lab and choose a training example again.')
     if (expected !== step()) throw new Error('The model has changed. Ask again before comparing.')
     if (teach === true && step() >= 600) throw new Error('Training limit reached. Start a new model to correct it.')
     const result = {withClue:null,step:expected}
@@ -962,6 +987,7 @@ footer{padding:18px 0 30px}
         write('live','Measuring the corrected answer and adjusting the weights once…')
         const change = await request('correct',{prompt,answer,step:expected},'correct',notify('correct'))
         corrections.add(change.step)
+        if (!practiceCard) chatCorrected = true
         applyUpdate(change)
         result.step = change.step
         result.feedback = change.feedback
@@ -1054,7 +1080,9 @@ footer{padding:18px 0 30px}
       inference.setClue(text)
     }})
     if (window.RequestData && window.mountRequestLab) {
-      requestLab = window.mountRequestLab($('requests'),{loadExample,ask:askRequest,goTeach:()=>visit(2),goChat:()=>visit(3)})
+      requestLab = window.mountRequestLab($('requests'),{
+        loadExample,ask:askRequest,practice:practiceRequest,goTeach:()=>visit(2),goChat:()=>visit(3)
+      })
       for (const button of all('[data-requests]')) {
         button.hidden = false
         button.onclick = () => {
@@ -1110,6 +1138,7 @@ footer{padding:18px 0 30px}
     probes.clear()
     replies = []
     corrections.clear()
+    chatCorrected = false
     embeddingRows = []
     vectors?.reset()
     inference?.reset()
@@ -1385,7 +1414,7 @@ footer{padding:18px 0 30px}
   $('question').onsubmit = e => {
     e.preventDefault()
     const question = $('ask').value.trim()
-    if (busy || offline || !question || !model || !$('ask').reportValidity()) return
+    if (busy || offline || !question || !model || page !== 3 || feedback?.practicing?.() || !$('ask').reportValidity()) return
     run('Building an answer one token at a time…', async () => {
       await documents?.beforeSend?.()
       const prompt = feedback ? feedback.prompt(question) : question

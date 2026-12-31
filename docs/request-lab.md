@@ -10,7 +10,7 @@ Use invented café orders only. Keep real submissions, names, contact details an
 
 1. In **Prepare forms**, preview the training cards. Six orders produce 30 cards. Four entire orders stay aside for checks. Choose **Use 30 examples** and inspect the rows in **Examples**. Loading cards leaves training up to you.
 2. Choose **Build random model**. Look at the first guess at step 0. To measure the untrained model, open **Request lab** → **Check results** → **Run checks** now. Turn off **Slow down live steps** for faster checks. In **Teach**, choose **More steps** and **+30**. Write down the training loss.
-3. Select **Request lab** beside the step count. In **Ask questions**, choose `c7`. Select each suggested question in the order below. Predict its answer, choose **Ask** and compare the reply with the table. After “What is missing?” the lab fills in “And next?” for you.
+3. Select **Request lab** beside the step count. In **Ask questions**, choose `c7`. Select each suggested question in the order below. Predict its answer, choose **Ask** and compare the reply with the table. This is **inference**. The model uses its current weights to answer and the step count stays the same. After “What is missing?” the lab fills in “And next?” for you.
 4. Open **Check results** and choose **Run checks**. Each of the four reserved orders gets five live questions. An incorrect answer is useful evidence. Look at which task failed.
 5. Choose **Go to Teach**, add **+120**, then return to the lab and repeat the checks. Keep the forms fixed. Compare what improved, what stayed wrong and what got worse.
 
@@ -35,6 +35,17 @@ If the model said `time`, that wrong answer goes into the follow-up. Can it reco
 Try your own wording and compare the preview before and after **Clear context**. Custom questions can carry one earlier exchange. The suggested venue, time, missing-detail and team questions always start from the form alone.
 
 **Change one thing.** Set the venue to `pier`. Ask the last three questions again. You can check `nothing` and `ready` from the fields. The edited order has no recorded review outcome. Treat any team answer as a guess.
+
+## Learn from a miss
+
+Suppose `c7` gets “What is missing?” wrong. Both `c7` and `c4` lack a venue, but only `c4` belongs to the training set. Can practicing on `c4` help the model answer `c7`?
+
+1. On a missed reply, choose **Practice a similar example**. From **Check results**, **Learn from the first miss** opens practice for the first error in the report. Check the form ID in Chat. Opening the card leaves the model untouched.
+2. Choose **Try context only**. Compare the training question alone, with a clue and alone again. The clue lasts for one reply. Then choose **Teach once** and compare the replies without a clue. The model takes one step on the training card. A lower **Answer loss** means it gave the target sequence more probability. A different answer can still win.
+3. Choose **Back to retry**, then **Retry without help**. Compare the new reply to the original miss and the answer key. The exact same input goes back to the model. For “And next?” that includes the original earlier reply, even if it was wrong.
+4. Choose **Compare all checks**, then **Run checks**. This time each conversation starts fresh. Did a better first answer change the follow-up? Check other forms for new misses too. Record the step number, including any **Teach once** updates.
+
+Keep reserved forms out of Chat corrections. If you teach the answer to `c7` directly, it can no longer show whether practice transferred to a new form.
 
 ## Collect a second set
 
