@@ -39,6 +39,7 @@
   }
 
   function guidePair({action,phase,scene,cafeTitle,words,kind},text) {
+    if (action === 'explore' && phase === 'requests') return pair('Set aside new orders for a fair check','Turn each training form into five questions','Check forms stay out of training')
     if (action === 'sort') {
       switch (cafeTitle) {
         case 'File the practice orders': return pair('Practice with this pile','Train on its questions and answers','Training examples guide weight updates')
@@ -83,7 +84,9 @@
     }
     const tally = (label,value) => add(label,value,undefined,'count')
     if (event.missingVector || phase === 'error' || action === 'request') return rows
-    if (action === 'sort') {
+    if (action === 'explore' && phase === 'requests') {
+      tally('Questions per form',5)
+    } else if (action === 'sort') {
       const pile = {'File the practice orders':'Training cards','Save some for a quiz':'Validation cards','Seal the final orders':'Test cards'}
       if (cafeTitle !== 'Shuffle the order slips') tally(pile[cafeTitle] || 'Cards in this pile',count)
       tally('All cards',total)
@@ -277,6 +280,7 @@
   }
 
   function guideStep({action, phase, scene, cafeTitle}) {
+    if (action === 'explore' && phase === 'requests') return 'The barista sets aside new orders for a fair check. The lab turns each training form into five questions about the order, missing details and the team that handled it.'
     switch (action) {
       case 'sort':
         switch (cafeTitle) {

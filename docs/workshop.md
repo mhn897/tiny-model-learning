@@ -55,6 +55,16 @@ Think of a note that says “oat milk” on one order slip. What happens on the 
 
 **Clear context** preserves weights and replays. A correction changes this session's weights while the original training rows stay the same. More practice on those rows can undo the change. To teach new words or change a card for the next build, use **Edit training examples**, review the proposed rows, and confirm the reset. Copy your cards somewhere safe before leaving the tab.
 
+## The Request lab
+
+Open [Request lab](http://127.0.0.1:8778/new#requests) in a new tab, or choose **Request lab** inside **Explore**. The [collection and training guide](request-lab.md) includes a second table you can paste and a score sheet for comparing runs.
+
+1. Preview a practice card and choose **Use 30 examples**. Build the random model. Under **Teach**, try **More steps** and **+30**. Use **Request lab** by the step count to return to the same table.
+2. Under **Ask questions**, choose `c7`. Its venue is blank. Ask `What is missing?`, then `And next?`. Read the input preview before each send. Which words did the second question inherit from the model’s first answer?
+3. Under **Check results**, run the checks. Look separately at form details, the next question and the predicted team. Return to **Teach**, add **+120** and repeat. If the team improves while the next question gets worse, which training cases would help you investigate?
+
+Each lab question uses the visible prompt. Regular Chat history and document search stay separate. Open **Chat** and look under **All replies** for the token-by-token replay of a lab answer.
+
 ## The flag game
 
 Open [Explore](http://127.0.0.1:8778/new#explore) in a fresh tab. Under **Inference & improvement**, choose **Load 4 game examples**. Build the random model and return to Explore.

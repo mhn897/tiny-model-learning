@@ -14,7 +14,8 @@ PAGES = {"": "index.html", "studio": "studio.html",
          "practice.js": "practice.js", "walkthrough.js": "walkthrough.js"}
 CAFE = ("cafe-art.js", "lab-art.js", "cafe-lesson.js", "cafe-sync.js")
 EXPLORERS = (*CAFE, "vectors.js", "inference.js", "feedback.js", "document-core.js",
-             "document-vectors.js", "vector-map.js", "vector-search.js", "documents.js")
+             "document-vectors.js", "vector-map.js", "vector-search.js", "documents.js",
+             "request-data.js", "request-lab.js")
 PERSONAL_PAGES = {"new": "new.html", "journey.js": "journey.js", "platform.js": "platform.js",
                   **{script: script for script in EXPLORERS}}
 PERSONAL_POST = ("api/personal", "api/personal/live")

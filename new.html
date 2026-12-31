@@ -67,7 +67,8 @@ header nav{font-size:15px}
 #route [aria-current=step] span{background:var(--blue);border-color:var(--blue);color:var(--card)}
 #route [data-explore]{color:var(--jade)}
 #experiments{gap:22px}
-#vectorHost,#inferenceHost{min-width:0}
+#vectorHost,#inferenceHost,#requests{min-width:0}
+#toRequests[aria-current=page]{box-shadow:inset 0 0 0 2px var(--jade)}
 #workbar{padding:10px 0}
 #notice{margin-bottom:14px;color:var(--warm);background:var(--peach);border-radius:10px;padding:14px}
 #notice:empty{display:none}
@@ -238,7 +239,10 @@ footer{padding:18px 0 30px}
       <p class="tag">A tiny Transformer &nbsp; / &nbsp; On this Mac</p>
       <h1>Teach a <em>tiny model.</em></h1>
       <p>Imagine a new barista at the harbor café. Can a few practice questions teach them which boat is blue? Give your model examples, see its first guess, then decide when to train.</p>
-      <button class="text" data-explore hidden>Explore vectors and inference →</button>
+      <div class="row start">
+        <button class="soft" data-requests aria-controls="requests" hidden>Request lab · Train on forms →</button>
+        <button class="text" data-explore hidden>Explore vectors and inference →</button>
+      </div>
     </div>
     <svg id="harbor" viewBox="0 0 440 186" fill="none" stroke-linecap="round" aria-hidden="true">
       <defs>
@@ -269,7 +273,10 @@ footer{padding:18px 0 30px}
   </div>
   <div class="row" id="workbar" hidden>
     <div class="row start"><strong id="stepLabel"></strong><small id="summary"></small></div>
-    <button type="button" id="edit" class="text">Reset &amp; edit examples</button>
+    <div class="row start">
+      <button class="soft" data-requests aria-controls="requests" hidden>Request lab →</button>
+      <button type="button" id="edit" class="text">Reset &amp; edit examples</button>
+    </div>
   </div>
   <nav id="route" aria-label="Workshop steps">
     <button aria-current="step"><span>1</span>Examples</button>
@@ -285,7 +292,7 @@ footer{padding:18px 0 30px}
   <section id="data" class="columns">
     <form class="panel stack" id="editor" autocomplete="off">
       <div class="row">
-        <h2>Your examples</h2>
+        <h2 id="examplesHeading" tabindex="-1">Your examples</h2>
         <button type="button" class="soft" id="sample">Try the lighthouse sample</button>
       </div>
       <p class="small">Think of each row as a practice card. Put the question on the left and the reply you want on the right. Use fictional data only. Each side fits up to 22 pieces of text (tokens) and 240 characters.</p>
@@ -479,14 +486,16 @@ footer{padding:18px 0 30px}
       <div id="history"></div>
     </section>
   </div>
-  <section id="experiments" class="stack" hidden>
+  <section id="experiments" class="stack" hidden aria-labelledby="exploreHeading">
     <div class="row">
-      <h2>From vectors to answers</h2>
+      <h2 id="exploreHeading" tabindex="-1">Explore</h2>
       <div class="row start">
+        <button class="soft" data-requests id="toRequests" aria-controls="requests" hidden>Request lab</button>
         <button class="text" id="toVectors">Vector search ↓</button>
         <button class="soft" id="toInference">Inference &amp; improvement ↓</button>
       </div>
     </div>
+    <div id="requests" tabindex="-1" hidden></div>
     <div id="vectorHost" tabindex="-1"></div>
     <div id="inferenceHost" tabindex="-1"></div>
   </section>
@@ -527,13 +536,14 @@ footer{padding:18px 0 30px}
   })
   let model, dispose, selected, tick, current, page = 0, picture = 0
   let busy = false, offline = false, scores = [], replies = [], reference
-  let vectors, inference, embeddingRows = []
-  let documents, returnPage = 0
+  let vectors, inference, requestLab, embeddingRows = []
+  let documents, returnPage = 0, returnRequests = false
   let pinned, progressScores, displayed, displayedPage, livePoint, replyNumber = 0
   const replyIds = new WeakMap()
   const probes = new Map()
   const empty = []
   const step = () => scores.at(-1)?.step || 0
+  const inRequestLab = () => page === 4 && !$('requests').hidden
   const sections = [
     ['Examples','write','Write practice cards','Pair a question with an answer'],
     ['Random model','brew','Try the untuned machine','Check the first untrained guess'],
@@ -592,7 +602,7 @@ footer{padding:18px 0 30px}
       if (i === page) el.setAttribute('aria-current','step')
       else el.removeAttribute('aria-current')
     })
-    for (const el of all('#edit,#choices button,#chatNow,#again,#another,#first,#latest,#history button,[data-explore]')) el.disabled = busy
+    for (const el of all('#edit,#choices button,#chatNow,#again,#another,#first,#latest,#history button,[data-explore],[data-requests],#toVectors,#toInference')) el.disabled = busy
     for (const el of all('[data-steps]')) el.disabled = busy || offline || +el.dataset.steps + step() > 600
     for (const el of all('#question input,#question button,#suggest button')) el.disabled = busy || offline
     write('stepLabel', 'Step ' + step() + (corrections.has(step()) ? ' · Correction' : step() ? ' · Trained' : ' · Random weights'))
@@ -603,7 +613,9 @@ footer{padding:18px 0 30px}
     for (const button of pictures) button.disabled = $('teachPhase').disabled
     $('explain').setAttribute('aria-live',busy ? 'off' : 'polite')
     feedback?.update({step:step(),vocab:model?.vocab || empty,examples:model?.examples || empty,busy,offline})
-    if (page === 4) updateExplorers()
+    if (page === 4 && !inRequestLab()) updateExplorers()
+    requestLab?.update({active:inRequestLab(),model:!!model,step:step(),examples:model?.examples || empty,
+      vocab:model?.vocab || empty,busy,offline,corrected:!!corrections.size})
   }
   function tickets(box, tokens, ids, divider) {
     box.replaceChildren()
@@ -824,7 +836,8 @@ footer{padding:18px 0 30px}
     busy = true
     message('')
     refreshTrace()
-    if (!reset) {
+    const localProgress = !reset && inRequestLab()
+    if (!reset && !localProgress) {
       const anchor = progress || $(page === 4 ? 'inferenceProgress' : page === 3 ? 'question' : page === 2 ? 'trainbar' : 'launch')
       if (progress) progress.before($('platform'))
       anchor.after($('live'))
@@ -837,7 +850,7 @@ footer{padding:18px 0 30px}
     try {
       await task()
     } catch (error) {
-      message(error.message + (offline ? ' Use Reset & edit examples to build a new model. You can still replay these replies.' : ''))
+      if (!localProgress) message(error.message + (offline ? ' Use Reset & edit examples to build a new model. You can still replay these replies.' : ''))
       return error
     } finally {
       busy = false
@@ -851,14 +864,24 @@ footer{padding:18px 0 30px}
       controls()
     }
   }
-  function show(i, introduce = true) {
+  function show(i, introduce = true, requests = false) {
     if (i === 4 && !inference) return
     page = i
     stop()
-    if (introduce) guide(i)
+    if (requests) {
+      window.workshopBeat({page:4,kind:'guide',action:'explore',phase:'requests',scene:'write',group:'Request lab',
+        cafeTitle:'Read a catering request',labTitle:'Build five questions per form'})
+    } else if (introduce) guide(i)
     shown('data',i === 0)
     shown('work',i > 0 && i < 4)
     shown('experiments',i === 4)
+    shown('requests',requests)
+    shown('vectorHost',!requests)
+    shown('inferenceHost',!requests)
+    shown('live',!requests)
+    if (requests) $('toRequests').setAttribute('aria-current','page')
+    else $('toRequests').removeAttribute('aria-current')
+    if (requestLab) document.querySelector('#workbar [data-requests]').hidden = requests || i === 5
     shown('documents',i === 5)
     shown('random',i === 1)
     shown('teach',i === 2)
@@ -882,11 +905,26 @@ footer{padding:18px 0 30px}
     inference.update(state)
   }
   function loadExample(dataset) {
-    if (busy || model) return
-    if ((entered() || $('bulk').value) && !confirm('Replace your current examples and pasted text with the practice set?')) return
+    if (busy || model || !dataset.length || dataset.length > 32) return false
+    if ((entered() || $('bulk').value) && !confirm('Replace your current examples and pasted text with the practice set?')) return false
     clearImport()
     addRows(dataset.map(({prompt,answer}) => [prompt,answer]),true)
     show(0,false)
+    $('examplesHeading').focus()
+    return true
+  }
+  async function askRequest(prompt) {
+    if (busy) throw new Error('Wait for the current question to finish.')
+    if (!inRequestLab() || offline || !model) throw new Error('Open the Request lab with an available model.')
+    if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 240 || pieces(prompt).length > 22)
+      throw new Error('Keep the form and question within 22 tokens and 240 characters.')
+    let result
+    const error = await run('Reading the catering request…',async () => {
+      result = await request('chat',{prompt},'ask')
+      capture(prompt,result,false,'Request lab')
+    })
+    if (error) throw error
+    return result
   }
   async function comparePrompts(prompts,onReply) {
     if (busy || offline || !model || page !== 4) throw new Error('Open an available model to compare prompts.')
@@ -983,11 +1021,12 @@ footer{padding:18px 0 30px}
     })
     $('openDocuments').onclick = () => {
       returnPage = page
-      write('docBack','← Back to ' + ['examples','random model','training','chat','explore'][page])
+      returnRequests = inRequestLab()
+      write('docBack','← Back to ' + (returnRequests ? 'Request lab' : ['examples','random model','training','chat','explore'][page]))
       show(5)
       $('documentHost').focus({preventScroll:true})
     }
-    $('docBack').onclick = () => show(returnPage)
+    $('docBack').onclick = () => returnRequests ? $('toRequests').click() : show(returnPage)
   }
   if (window.mountInference && window.mountVectors) {
     const visit = i => { if (!busy) show(model ? i : 0) }
@@ -995,8 +1034,13 @@ footer{padding:18px 0 30px}
       $(id).focus({preventScroll:true})
       $(id).scrollIntoView({block:'start'})
     }
-    $('toVectors').onclick = () => { guide(4); jump('vectorHost') }
+    $('toVectors').onclick = () => {
+      if (inRequestLab()) show(4)
+      else guide(4)
+      jump('vectorHost')
+    }
     $('toInference').onclick = () => {
+      if (inRequestLab()) show(4,false)
       window.workshopBeat({page:4,kind:'guide',action:'explore',phase:'inference',scene:'brew',
         cafeTitle:'Try a note on the order',labTitle:'Compare prompts with fixed weights'})
       jump('inferenceHost')
@@ -1009,6 +1053,17 @@ footer{padding:18px 0 30px}
       jump('inferenceHost')
       inference.setClue(text)
     }})
+    if (window.RequestData && window.mountRequestLab) {
+      requestLab = window.mountRequestLab($('requests'),{loadExample,ask:askRequest,goTeach:()=>visit(2),goChat:()=>visit(3)})
+      for (const button of all('[data-requests]')) {
+        button.hidden = false
+        button.onclick = () => {
+          if (busy) return
+          show(4,true,true)
+          jump('exploreHeading')
+        }
+      }
+    }
     for (const button of all('[data-explore]')) {
       button.hidden = false
       button.onclick = () => show(4)
@@ -1058,6 +1113,7 @@ footer{padding:18px 0 30px}
     embeddingRows = []
     vectors?.reset()
     inference?.reset()
+    requestLab?.reset()
     offline = false
     $('ask').value = ''
     feedback?.reset()
@@ -1346,6 +1402,7 @@ footer{padding:18px 0 30px}
   }
   addRows([['','']],false,false)
   if (location.hash === '#explore') show(4)
+  if (location.hash === '#requests' && requestLab) $('toRequests').click()
   if (location.hash === '#documents' && documents) $('openDocuments').click()
 })()
 </script>

@@ -55,6 +55,7 @@ The saved trainer records training and validation loss at step 0, every 30 steps
 | [new.html](../new.html) | Manages cards, live training, the four-phase teaching diagram, loss history and chat. [journey.js](../journey.js) replays token choices and attention. [personal.py](../personal.py) owns the session's model, optimizer, history and prediction traces. |
 | [cafe-sync.js](../cafe-sync.js) and [cafe-lesson.js](../cafe-lesson.js) | The [scene timeline](workshop.md#follow-the-pictures) selects one event for [cafe-art.js](../cafe-art.js), [lab-art.js](../lab-art.js), Numbers and the [platform map](../platform.js). Each page’s diagrams listen for `workshop-selection` with the selected frame and playback mode. `compareCafeStep` uses readings supplied with that frame. `explainCafeStep` explains the connection. Browsing history leaves weights unchanged. |
 | [feedback.js](../feedback.js) and [inference.js](../inference.js) | Pack recent context, run controlled comparisons, and display correction experiments. |
+| [request-data.js](../request-data.js) and [request-lab.js](../request-lab.js) | Parse [fictional request tables](request-lab.md), build five cards per training form, compose follow-ups and score held-out replies in the browser. |
 | [documents.js](../documents.js) and [document-core.js](../document-core.js) | Read text, split it into chunks, prepare practice pairs, and fit excerpts into prompts. [documents.py](../documents.py) extracts PDF and DOCX text in a bounded local subprocess. |
 | [document-vectors.js](../document-vectors.js) and [vector-search.js](../vector-search.js) | Build and search the browser’s document index. [vector-map.js](../vector-map.js) draws the results. [vectors.js](../vectors.js) handles Explore’s separate word and note searches. |
 | [serve.py](../serve.py) | Serves local pages, routes requests, expires sessions, and loads saved models on demand. |
@@ -65,6 +66,7 @@ The saved trainer records training and validation loss at step 0, every 30 steps
 | Resource | Limit |
 | --- | --- |
 | Workshop cards | 1–32 pairs. Questions must be distinct after tokenization. Each field uses 1–22 tokens and up to 240 characters. |
+| Request lab | UTF-8 TSV up to 64 KiB with the required header, 1–6 training forms and 1–4 check forms. Each form needs a unique ID and a distinct combination of submitted fields. |
 | Workshop vocabulary | 507 content tokens plus five reserved markers. A correction uses only existing vocabulary. |
 | Chat | Question and any added context share 22 tokens and 240 characters. The model can generate up to 24 new tokens. |
 | Workshop training | 1–120 updates per training request, 600 total per session including corrections. |
@@ -92,6 +94,8 @@ Send `POST /api/personal` with `action` plus the listed fields. The server retur
 | `reset` | `session` | Discards the session and returns `{"ok":true}` |
 
 `POST /api/personal/live` accepts the same actions except `reset` and an optional boolean `slow`. The response streams one JSON object per line. Read through the final `reply` or `error` event. An HTTP 200 alone doesn't confirm completion. Errors before streaming can return an ordinary JSON error response. Both routes accept up to 65,536 request bytes.
+
+The Request lab uses these same actions. Staging the table fills the editor locally. **Build random model** sends the displayed pairs to `start`. Each lab question uses one `chat` request with just the assembled prompt, session and speed setting. The browser compares the returned tokens with the expected answer and requires a final `<eos>`. The lab keeps check labels out of the prompt and supplies the actual previous reply on the follow-up. Training and correction happen through the existing workshop controls.
 
 ### Documents and saved runs
 
@@ -126,7 +130,7 @@ Run from the project folder after [setup](../README.md#start-the-workshop). The 
 For picture playback, browser-side chunking and vector math, use Node.js 20 or newer with its built-in test runner. These tests require no Python model or npm packages.
 
 ```sh
-node --test test_cafe_sync.js test_document_core.js test_document_vectors.js
+node --test test_cafe_sync.js test_document_core.js test_document_vectors.js test_request_data.js
 ```
 
 **The complete Python suite includes training.** [test_personal.py](../test_personal.py) updates temporary models. [test_inspect.py](../test_inspect.py) trains a fresh practice model when a default run is available. Checks that depend on the default checkpoints skip until you create `runs/default/` with `.venv/bin/python train.py`. Rerun the suite afterward for that coverage.
@@ -146,6 +150,7 @@ node --test test_cafe_sync.js test_document_core.js test_document_vectors.js
 | The timeline is paused or a diagram’s play button is unavailable | **Back** and **Next** step through events. **Resume** plays waiting events. **Live** jumps to the newest one and lets diagrams play again. Training and replies can finish in the background. |
 | I can see old numbers but the diagram is unavailable | A newer result can replace the data used to draw an earlier search or run. Select an event from the current result. Replaying a step leaves the model at its latest weights. |
 | A question shows `<unk>` or a correction fails | Check spelling and punctuation against this model’s vocabulary. Add missing words to examples and rebuild. |
+| The Request lab table and model differ | Save your table, choose **Reset & edit examples**, then load the lab’s training cards again. Build a fresh model before comparing scores. |
 | Search shows no passage | Use a distinctive word present in the index and shorten your question. Model embedding search requires a manual selection. |
 | The reader rejects a file | Check the [limits](#limits), remove password protection, or export a shorter plain UTF-8 text sample. |
 | Busy (429), expired (410), or stale step (409) | Wait for active work, reset an unused session, rebuild an expired model, or ask again at the current step. |

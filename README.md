@@ -27,6 +27,10 @@ python3.13 -m venv .venv
 
 Leave Terminal running and open **[Train from scratch](http://127.0.0.1:8778/new)**. You can start immediately, even with no saved runs. Use fictional examples and files only.
 
+**Want to train on forms?** Open the [Request lab](http://127.0.0.1:8778/new#requests) and follow [Collect examples and test a conversation](docs/request-lab.md). Turn six invented catering requests into 30 practice cards. Keep four whole requests aside to see whether the model can ask for a missing detail and predict which team handled the order.
+
+For a shorter first run, try the lighthouse questions.
+
 1. Choose **Try the lighthouse sample**. Find the answer to “Which boat is blue?” on the practice cards.
 2. Choose **Build random model**. This creates a vocabulary and random weights. At step 0, choose **Inspect the first guess**.
 3. The green bar tracks the first token of the first answer, `mira`. Predict which way it will move. Select **Adjust once (+1 step)** and check your prediction. Try **More steps** to see how the scores change.
@@ -42,6 +46,7 @@ Press **Control+C** in Terminal to stop. Next time, run `.venv/bin/python serve.
 
 | Question | Open on your running server | Instructions |
 | --- | --- | --- |
+| Can it ask for a missing venue and predict the team? | [Request lab](http://127.0.0.1:8778/new#requests) | [Collect examples and test a conversation](docs/request-lab.md) |
 | What changes after a correction? | [Workshop](http://127.0.0.1:8778/new) | [Compare a clue with one training step](docs/workshop.md#context-and-corrections) |
 | Can a model learn a rule from four cards? | [Explore](http://127.0.0.1:8778/new#explore) | [Try the flag game](docs/workshop.md#the-flag-game) |
 | Can search find a fact the model never practiced? | [Documents](http://127.0.0.1:8778/new#documents) | [Search and teach from fictional documents](docs/workshop.md#document-search) |
@@ -56,6 +61,6 @@ For the implementation, see [model architecture and training](docs/reference.md#
 
 The server listens on `127.0.0.1` and has no sign-in or user isolation. Other local processes can reach it. Keep it on your own machine, without port forwarding or a public tunnel. Use only invented text and trusted sample files.
 
-- **Reset & edit examples** discards the current model and replies, keeping your editable examples and loaded documents. **Clear documents** removes the source collection. Copies in examples, replies, or model weights may remain.
+- **Reset & edit examples** discards the current model and replies, keeping your editable examples, Request lab table and loaded documents. **Clear documents** removes the source collection. Copies in examples, replies, or model weights may remain. **Save TSV** downloads a separate copy of the fictional forms, including the review labels.
 - Up to six workshop models can be open. The server expires idle models after 30 minutes. Stop the server to release all in-memory models and close the tabs to clear their workshop state.
 - The command-line trainer writes to `runs/` by default. Those files survive restarts. To clean up, stop the server and move only the run folders you no longer need to Trash. You can also remove `.venv/` and repeat the environment setup later.
