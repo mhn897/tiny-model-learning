@@ -32,7 +32,9 @@ Leave Terminal running and open **[Train from scratch](http://127.0.0.1:8778/new
 3. The green bar tracks the first token of the first answer, `mira`. Predict which way it will move. Select **Adjust once (+1 step)** and check your prediction. Try **More steps** to see how the scores change.
 4. Select **Chat now**, ask `Which boat is blue?`, and choose **Send**. Compare the reply with the card. Use **Replay** to see each prediction. A mistake is a useful result.
 
-**Want a closer look?** In the workshop, guide or café studio, choose **Pause** near the two pictures. Use **Back** and **Next** to [inspect one event at a time](docs/workshop.md#follow-the-pictures). Read what the barista did and what that means for the model. **Resume** continues from there. **Live** jumps to the newest event. Only the pictures pause. Training and replies can finish in the meantime.
+**Want a closer look?** Drag the [scene timeline](docs/workshop.md#follow-the-pictures) beside the event counter or use **Back** and **Next**. Each stop pairs a café action with the work the app does. When the barista turns the dials, check the model’s loss before and after that update. **Resume** plays the remaining events. **Live** jumps to the latest one. Training and replies can finish while you look back.
+
+In **Teach**, drag **Training phase** to study one step or drag the loss chart’s slider to compare whole steps. The guide lessons, studio and vector maps have their own sliders too. Moving a slider never trains the model.
 
 Press **Control+C** in Terminal to stop. Next time, run `.venv/bin/python serve.py` from the project folder. Save a copy of your examples before leaving the page. Reloading loses access to this model.
 

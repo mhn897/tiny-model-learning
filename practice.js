@@ -76,6 +76,7 @@
             <button type="button">1 Batch</button><button type="button">2 Predict</button>
             <button type="button">3 Measure</button><button type="button">4 Adjust</button>
           </div>
+          <input id="practice-phase" type="range" min="1" max="4" value="1" step="1" aria-label="Phase of one training update">
           <svg class="pr-diagram" viewBox="0 0 410 193" role="img" aria-labelledby="practice-sketch">
             <title id="practice-sketch">Training process. A batch supplies token predictions and penalties. The gradient travels back to adjust a weight.</title>
             <text x="58" y="27">Batch</text><text x="207" y="27">Chance</text><text x="354" y="27">Loss</text>
@@ -192,6 +193,7 @@
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let rows, timer, ymax;
   const phases = [...root.querySelectorAll(".pr-flow button")];
+  const phaseSeek = field("phase");
   const batch = Array.from({length:64}, (_, i) => {
     const cell = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     cell.setAttribute("x", 19 + i % 8 * 10);
@@ -267,6 +269,8 @@
         : "Which way should each dial turn? Backpropagation measures how a tiny change in each weight affects batch loss. AdamW uses these measurements (gradients) to adjust the weights."
     ];
     phases.forEach((button, i) => button.setAttribute("aria-pressed", i === phase));
+    phaseSeek.value = phase + 1;
+    phaseSeek.setAttribute("aria-valuetext", "Phase " + phases[phase].textContent);
     field("phase-back").disabled = phase === 0;
     field("phase-next").disabled = phase === 3;
     field("equation").textContent = expressions[phase];
@@ -276,9 +280,10 @@
         ["send","batch","Bring the next stack","Take 64 examples"],
         ["brew","predict","Try the current recipe",f ? "Chance of "+target+" · "+(100*f.probability).toFixed(2)+"%" : "Predict the next token"],
         ["score","measure","Taste and check the order",f ? "Token penalty · "+f.penalty.toFixed(3) : "Measure the token penalty"],
-        ["adjust","adjust","Turn the dials","Update the weights"]
+        ["adjust","adjust","Turn the dials",f ? "Weight · " + expressions[phase] : "Update the weights"]
       ][phase];
-      beat(...cue,{words:f ? [f.input_token] : []});
+      beat(...cue,{words:f ? [f.input_token] : [],target:f?.target_token,probability:f?.probability,
+        weightBefore:f?.weight_before,weightAfter:f?.weight_after,penalty:f?.penalty});
     }
     drawPhase();
     if (!tour) stopTour();
@@ -298,6 +303,7 @@
     }
   }
   function selectPhase(index) { stopMotion(); showPhase(index); }
+  phaseSeek.oninput = () => selectPhase(phaseSeek.valueAsNumber - 1);
   phases.forEach((button, i) => { button.onclick = () => selectPhase(i); });
   field("phase-back").onclick = () => selectPhase(phase - 1);
   field("phase-next").onclick = () => selectPhase(phase + 1);
@@ -319,7 +325,7 @@
     const validation = row.val_loss.toFixed(3);
     const chance = (100 * row.p).toFixed(2) + "%";
     if (announce) beat(i ? "adjust" : "score","history",i ? "Check the new settings" : "Taste before practice",
-      "Chance of “8” · "+chance,{action:"training",group:"Training",step:row.step,loss:row.train_loss});
+      "Chance of “8” · "+chance,{action:"training",group:"Training",step:row.step,loss:row.train_loss,priorLoss:rows[i-1]?.train_loss});
     field("training").textContent = training;
     field("validation").textContent = validation;
     field("probability").textContent = chance;

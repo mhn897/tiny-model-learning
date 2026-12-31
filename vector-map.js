@@ -9,10 +9,12 @@
       .vm-track{height:3px;background:var(--rule)}
       .vm-track div{height:100%;background:var(--blue);transition:width .16s}
       .vm-body{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(325px,1fr)}
-      .vm-plot{display:grid;align-content:center;text-align:center;gap:4px;background:radial-gradient(circle,color-mix(in srgb,var(--line) 30%,transparent) .9px,transparent 1px) 0 0/15px 15px,var(--paper);padding:12px 0}
+      .vm-plot{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;text-align:center;gap:4px;background:radial-gradient(circle,color-mix(in srgb,var(--line) 30%,transparent) .9px,transparent 1px) 0 0/15px 15px,var(--paper);padding:12px 0}
       .vm-plot svg{display:block;width:100%;max-height:323px}
       .vm-plot text{font:600 14px var(--mono);text-anchor:middle;dominant-baseline:central}
       .vm-plot figcaption{color:var(--muted);font-size:14px;padding:0 13px}
+      .vm-scrub{display:grid;grid-template-columns:11ch minmax(0,1fr);align-items:center;gap:8px;margin:0 16px;text-align:left;font:600 13px var(--mono);color:var(--blue)}
+      .vm-seek{width:100%;height:32px;margin:0}
       .vm-point{stroke:var(--card);stroke-width:1.7;transform-origin:200px 140px;animation:vm-arrive .35s ease-out}
       .vm-map:is([data-phase=ranked],[data-phase=ready]) svg [data-id]{cursor:pointer}
       .vm-point:hover{stroke:var(--warm);stroke-width:3}
@@ -60,7 +62,7 @@
     <div class="vm-track"><div></div></div>
     <div class="vm-body">
       <figure class="vm-plot">
-        <svg viewBox="0 0 400 280" role="img" aria-label="One dot per usable chunk vector. Inspect any chunk using the list.">
+        <svg viewBox="0 0 400 280" role="img" aria-label="One dot per usable chunk vector. Inspect any chunk using the slider.">
           <g fill="none" stroke="var(--rule)">
             <path d="M68 140h264M200 8v264"/>
             <circle cx="200" cy="140" r="120" fill="var(--card)" fill-opacity=".56"/>
@@ -70,6 +72,10 @@
           <g class="vm-links"></g><g class="vm-dots"></g>
           <g class="vm-labels" pointer-events="none"></g>
         </svg>
+        <label class="vm-scrub">
+          <span class="vm-position"></span>
+          <input class="vm-seek" type="range" min="1" value="1" step="1" aria-label="Inspect a chunk without choosing it">
+        </label>
         <figcaption></figcaption>
       </figure>
       <div class="vm-view">
@@ -85,7 +91,7 @@
     <details><summary>How did these words become points?</summary>
       <p class="vm-method"></p>
       <p>Picture two arrows showing which way two cars are heading. A cosine score of 1 means the same direction, 0 means a right angle and −1 means opposite directions. We compare the full lists of numbers (vectors). The grid shows a few rounded values. Stronger color means a larger size. Orange means negative.</p>
-      <p>Cars heading the same way can have different destinations. “Open Sunday” and “closed Sunday” can score well together. Read the source. On this map, distance from the center tracks 1 minus the score. Angle only spreads out the dots. Green means above zero. The orange ring marks your pick. Use the list if dots overlap.</p>
+      <p>Cars heading the same way can have different destinations. “Open Sunday” and “closed Sunday” can score well together. Read the source. On this map, distance from the center tracks 1 minus the score. Angle only spreads out the dots. Green means above zero. The orange ring marks the chunk you’re inspecting. Drag to look through chunks. Choose a positive match with the list or a point.</p>
     </details>`
 
   function svg(group,name,attrs,text) {
@@ -110,9 +116,10 @@
     const write = (name,text) => { get(name).textContent = text }
     const dots = get('dots'), labels = get('labels'), links = get('links')
     const pick = get('pick'), rows = get('rows'), grid = get('features')
+    const seek = get('seek'), available = []
     const note = root.querySelector('figcaption')
     const points = new Map()
-    let index, reference, query, dense, total, count, active, ranked
+    let index, reference, query, dense, total, count, active, ranked, inspected
 
     function status(phase,title,summary) {
       root.dataset.phase = phase
@@ -122,7 +129,16 @@
       write('status',summary)
       get('track').firstElementChild.style.width = (total ? count / total * 100 : 0) + '%'
     }
+    function resetSeek() {
+      available.length = 0
+      inspected = null
+      seek.disabled = true
+      seek.max = seek.value = 1
+      seek.removeAttribute('aria-valuetext')
+      write('position','Chunk —')
+    }
     function clear() {
+      resetSeek()
       root.hidden = true
       delete root.dataset.phase
       index = reference = query = active = ranked = null
@@ -159,6 +175,7 @@
     function draw(batch) {
       const fragment = document.createDocumentFragment()
       for (const item of batch) {
+        available.push(item)
         count++
         if (!item.features.length || (query && !query.features.length)) continue
         if (!query) reference ??= item
@@ -258,11 +275,20 @@
     function inspect(item) {
       const chunk = item?.chunk
       active = chunk?.id
+      if (chunk) {
+        seek.max = available.length
+        seek.disabled = available.length < 2
+        seek.value = active
+        write('position','Chunk #' + active)
+      }
       if (!pick.hidden) pick.selectedIndex = chunk ? active-1 : -1
       for (const button of rows.children) button.setAttribute('aria-pressed',Number(button.dataset.id) === active)
       write('source',chunk ? location(chunk) : '')
       excerpt(item)
-      write('score',query?.features.length && item?.features.length && Number.isFinite(item.score) ? 'Cosine ' + number(item.score) : '')
+      const point = points.get(active)
+      const score = point ? (query ? 'Cosine ' : 'vs #' + reference.chunk.id + ' · ') + number(point.score) : ''
+      write('score',score)
+      if (chunk) seek.setAttribute('aria-valuetext','Chunk ' + active + ' of ' + total + ' · ' + chunk.name + (score ? ' · ' + score : ''))
       features(item)
       highlight(active)
       write('hint',item && !item.features.length ? 'This chunk has no usable words in this index.' :
@@ -275,7 +301,7 @@
       if (!items.length) return
       draw(items)
       status('indexing','Words → vector → point',count + ' / ' + total + ' built')
-      inspect(items.at(-1))
+      inspect(inspected || items.at(-1))
     }
     function ready(data) {
       if (!data?.items.length) return clear()
@@ -292,10 +318,11 @@
       pick.append(options)
       pick.hidden = false
       rows.replaceChildren()
-      inspect(reference || data.items[0])
+      inspect(inspected || reference || data.items[0])
     }
     function begin(text,vector) {
       if (!index) return
+      resetSeek()
       query = vector
       ranked = reference = null
       count = 0
@@ -311,12 +338,12 @@
       if (!query || !hits.length) return
       draw(hits)
       status('comparing','Comparing vectors',count + ' / ' + total + ' checked')
-      inspect(hits.at(-1))
+      inspect(inspected || hits.at(-1))
     }
     function finish(hits) {
       if (!query) return
       ranked = hits
-      status('ranked',hits.length ? 'Closest chunks' : 'No positive match',count + ' checked · ' + hits.length + ' positive')
+      status('ranked',hits.length ? 'Best match · #' + hits[0].chunk.id : 'No positive match',count + ' checked · ' + hits.length + ' positive')
       rows.replaceChildren()
       for (const hit of hits.slice(0,3)) {
         const button = document.createElement('button')
@@ -329,15 +356,23 @@
         button.append(label,score)
         rows.append(button)
       }
-      inspect(hits[0] || points.values().next().value?.item || index.items[0])
+      inspect(inspected || hits[0] || points.values().next().value?.item || available[0])
     }
     function focus(id,notify=false) {
       if (!index || pick.disabled) return
-      const item = points.get(Number(id))?.item || index.items[id-1]
+      const item = available[id-1]
       if (!item) return
+      inspected = null
       inspect(item)
       if (notify && ranked && item.score > 0) select?.(item)
       else if (notify) onInspect?.(item,query)
+    }
+    seek.oninput = () => {
+      const item = available[seek.valueAsNumber-1]
+      if (!item) return
+      inspected = item
+      inspect(item)
+      onInspect?.(item,query)
     }
     dots.onclick = labels.onclick = e => focus(Number(e.target.dataset.id),true)
     rows.onclick = e => focus(Number(e.target.closest('button')?.dataset.id),true)

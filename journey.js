@@ -237,6 +237,7 @@
           window.workshopBeat?.({page,kind:'replay',action:'chat',source:'journey',follow,group:'Choice '+(index+1)+' / '+steps.length,
             phase:['tokens','attention','token'][stage],scene:['encode','brew','serve'][stage],
             step:data.step,index:index+1,token,top,words:inputs.map(item=>item.name),ids:inputs.map(item=>item.id),
+            score:stage === 1 ? inputs[0]?.p : undefined,
             cafeTitle:['Look up the recipes','Mix the ingredients',token==='<eos>'?'Finish the order':'Add the next item'][stage],
             labTitle:['Look up the word vectors','Layer '+(layer+1)+' · Head '+(head+1),token==='<eos>'?'Stop token selected':'Next token · '+token][stage]})
           follow=true

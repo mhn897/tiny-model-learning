@@ -5,6 +5,8 @@
     .walk{container-type:inline-size;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:15px;padding:clamp(12px,2.4vw,24px)}
     .walk-top,.walk-controls{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
     .walk-top small{font:13px var(--mono)}
+    .walk-top .walk-seek{flex:1 1 120px;min-width:0;margin:0;height:32px}
+    @container (max-width:370px){.walk-top .walk-seek{order:1;flex-basis:100%}}
     .walk-body{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:14px}
     .walk svg{display:block;width:100%;max-width:440px;margin:auto;overflow:hidden}
     .walk svg text{font:600 14px var(--mono);letter-spacing:-.03em}
@@ -20,6 +22,7 @@
     @container (max-width:290px){.walk-controls button{padding-inline:6px}.walk-controls .walk-play{min-width:72px}}
     @media(prefers-reduced-motion:no-preference){
       .walk svg *{transition:transform .65s ease-in-out,opacity .4s,fill .4s,width .7s,stroke-dashoffset .75s}
+      .walk:has(.walk-seek:focus) svg *{transition:none}
     }
   `
   document.head.append(style)
@@ -49,9 +52,14 @@
   function lesson(section, build, data) {
     const root = document.createElement("figure")
     root.className = "walk"
-    root.setAttribute("aria-label", document.querySelector("#"+section+" h2").textContent + " Animation")
+    const title = document.querySelector("#"+section+" h2").textContent
+    root.setAttribute("aria-label", title + " Animation")
     root.innerHTML = `
-      <div class="walk-top"><span class="tag">Under the hood</span><small></small></div>
+      <div class="walk-top">
+        <span class="tag">Under the hood</span>
+        <input class="walk-seek" type="range" min="1" step="1" value="1" hidden>
+        <small></small>
+      </div>
       <div class="walk-body">
         <svg viewBox="0 0 320 146" aria-hidden="true"></svg>
         <figcaption aria-live="polite" aria-atomic="true">Loading the local example…</figcaption>
@@ -66,6 +74,8 @@
     const svg = root.querySelector("svg")
     const caption = root.querySelector("figcaption")
     const counter = root.querySelector("small")
+    const seek = root.querySelector(".walk-seek")
+    seek.setAttribute("aria-label", title + " · lesson step")
     const controls = root.querySelector(".walk-controls")
     const [play,back,next,replay] = controls.querySelectorAll("button")
     Promise.resolve(data).then(result => {
@@ -78,6 +88,8 @@
         return p
       })
       caption.replaceChildren(...paragraphs)
+      seek.max = frames.length
+      seek.hidden = false
       controls.hidden = false
       let current = 0, timer
       const last = frames.length - 1
@@ -92,6 +104,8 @@
         current = Math.max(0,Math.min(index,last))
         stop()
         counter.textContent = "Step " + (current+1) + " of " + frames.length
+        seek.value = current+1
+        seek.setAttribute("aria-valuetext", counter.textContent + " · " + frames[current][0])
         back.disabled = current === 0
         next.disabled = current === last
         paragraphs.forEach((p,i) => { p.style.visibility = i === current ? "visible" : "hidden" })
@@ -108,6 +122,7 @@
         stopActive = stop
       }
       play.onclick = () => timer ? stop() : start(current === last ? 0 : current+1)
+      seek.oninput = () => show(seek.valueAsNumber-1)
       back.onclick = () => show(current-1)
       next.onclick = () => show(current+1)
       replay.onclick = () => start(0)
@@ -197,7 +212,7 @@
       cues:[
         cue("encode","Look up the menu code",{kind:"replay",words:[trace.tokens[index]],ids:[trace.ids[index]]}),
         cue("write","Mark its place on the slip",{words:trace.tokens.slice(-3)}),
-        cue("encode","Pair the item with its place",{kind:"replay",words:[trace.tokens[index]],ids:[trace.ids[index]]}),
+        cue("encode","Pair the item with its place",{kind:"replay",words:[trace.tokens[index]],ids:[trace.ids[index]],component:token[0],offset:position[0]}),
         cue("search","Scan earlier clues",{action:"attention",words:words.slice(0,2)}),
         cue("brew","Try the saved recipe",{kind:"replay",words:trace.tokens.slice(-3),top:trace.top})
       ],

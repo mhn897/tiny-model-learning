@@ -27,7 +27,7 @@ a{color:var(--blue);text-underline-offset:3px}
 input,button,select{accent-color:var(--blue);font:inherit;color:inherit;max-width:100%;min-width:0}
 select,button,input[type=number]{padding:8px 11px;min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
 select,button,summary,input[type=range]{cursor:pointer}
-input[type=range]{margin:0}
+input[type=range]{margin:0;min-height:32px}
 button{font-size:15px;font-weight:600}
 button:hover,select:hover{border-color:var(--blue);color:var(--blue)}
 button.primary,button[aria-pressed=true]{background:var(--blue);color:var(--card);border-color:var(--blue)}
@@ -61,12 +61,14 @@ header{padding:14px 0;border-bottom:1px solid var(--rule)}
 #route button:hover{text-decoration:underline}
 .transport{padding:14px 0}
 .transport button:not(.primary){border-color:var(--rule)}
-.rail{display:flex;gap:7px;align-items:center;flex:1;min-width:175px}
-.rail .strip{height:4px;background:var(--rule);flex:1;overflow:hidden;border-radius:10px}
+.rail{display:grid;grid-template-columns:116px minmax(0,1fr);gap:0 8px;align-items:center;flex:1;min-width:245px}
+.rail input{width:100%;accent-color:var(--jade)}
+.rail .strip{grid-column:2;height:4px;background:var(--rule);overflow:hidden;border-radius:10px}
 #elapsed{background:var(--jade);height:100%;width:0}
 #stage{padding:clamp(15px,2.6vw,28px);box-shadow:0 4px 0 var(--rule)}
 #setup{padding-bottom:14px;border-bottom:1px solid var(--rule)}
 #setup label,.selector label{display:flex;align-items:center;gap:8px}
+.selector #rowSeek{flex:1 1 145px}
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .paper{border:1px solid var(--rule);background:var(--paper);padding:16px;border-radius:5px;box-shadow:0 3px 0 var(--rule);display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 .paper.winner{border-color:var(--jade);background:var(--mint);box-shadow:0 3px 0 var(--jade)}
@@ -174,7 +176,11 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       <button id="prev" aria-label="Previous scene">← Back</button>
       <button id="next">Next →</button>
     </div>
-    <div class="rail"><span class="small" id="position" role="status">Checking for a saved run…</span><div class="strip"><div id="elapsed"></div></div></div>
+    <div class="rail">
+      <span class="small" id="position" role="status">Checking for a saved run…</span>
+      <input id="sceneSeek" type="range" min="1" value="1" step="1" aria-label="Tour scene" aria-controls="stage">
+      <div class="strip"><div id="elapsed"></div></div>
+    </div>
     <div class="row start">
       <button id="repeat" hidden>↻ Replay</button>
       <button id="play" class="primary">▶ Play text journey</button>
@@ -220,6 +226,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
         <label>Layer <select id="layer"></select></label>
         <label>Head <select id="head"></select></label>
         <label>Row <select id="query"></select></label>
+        <input id="rowSeek" type="range" min="1" value="1" step="1" aria-label="Attention row" aria-controls="weights threads">
       </div>
       <div class="matrix-layout">
         <figure>
@@ -291,6 +298,8 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
   const scenes = [...document.querySelectorAll("#route button")].map(b => b.dataset.view)
   const handoffs = ["Your practice run stays in memory. Next, search for the café’s closing time.","The order slip is ready. Next, split its words into tokens.","Each piece has a number list. Next, see which earlier clues get more weight.","The clues are mixed. Next, see which hour the model favors.","Change the sign. Does the answer follow it? Compare trained and random weights."]
   const titles = ["Train","Search","Tokens","Attention","Answer"]
+  const seek = id("sceneSeek")
+  let seekTimer
   let lastScene = scenes.length - 1
   let view = 0, play = false, paused = false, elapsed = 0, frame, start, key, trace, generated, request, token = 3
   let frozen = []
@@ -412,7 +421,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     const i = id("coordinate").valueAsNumber-1
     const a = trace.embeddings[token][i], b = trace.positions[token][i]
     beat("encode","Look up the menu code",trace.tokens[token]+" · ID "+trace.ids[token]+" · value "+(i+1),
-      {words:[trace.tokens[token]],ids:[trace.ids[token]],token:trace.tokens[token]})
+      {words:[trace.tokens[token]],ids:[trace.ids[token]],token:trace.tokens[token],component:a,offset:b})
     write("dimension",i+1+" / 64")
     write("values",a.toFixed(5)+" + ("+b.toFixed(5)+") ≈ "+(a+b).toFixed(5))
     for (const strip of id("codes").querySelectorAll(".strip64")) {
@@ -423,6 +432,9 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
   function heatmap(sweep=false) {
     const m = trace.attention[id("layer").selectedIndex][id("head").selectedIndex]
     const q = id("query").selectedIndex, row = m[q]
+    id("rowSeek").max=m.length
+    id("rowSeek").value=q+1
+    id("rowSeek").setAttribute("aria-valuetext","Row "+(q+1)+" of "+m.length+" · "+trace.tokens[q])
     const root = id("weights")
     root.replaceChildren()
     root.setAttribute("viewBox","0 0 448 369")
@@ -449,7 +461,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     drawing.replaceChildren()
     const edges = sorted.slice(0,3)
     beat("search","Check earlier clues",trace.tokens[q]+" gives "+pct(edges[0].p)+" to "+trace.tokens[edges[0].i],
-      {words:edges.map(({i})=>trace.tokens[i])})
+      {words:edges.map(({i})=>trace.tokens[i]),score:edges[0].p})
     edges.forEach(({p,i},j) => {
       const y=86+(j-(edges.length-1)/2)*54
       svg(drawing,"text",{x:12,y:y-4},(i+1)+" "+trace.tokens[i])
@@ -522,6 +534,7 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     return data
   }
   function pause() {
+    clearTimeout(seekTimer)
     play=paused=false
     for (const animation of frozen) animation.finish()
     frozen=[]
@@ -555,7 +568,13 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
       el.hash=scenes[view]
     }
   }
+  function position(i) {
+    const label=(i+1)+" of "+(lastScene+1)+" · "+titles[i]
+    write("position",label)
+    seek.setAttribute("aria-valuetext",label)
+  }
   async function render(i) {
+    clearTimeout(seekTimer)
     request?.abort()
     stopReply()
     const controller = request = new AbortController()
@@ -572,7 +591,9 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     id("setup").hidden=id("repeat").hidden=i===0
     id("prev").disabled=i===0
     id("next").disabled=i===lastScene
-    write("position",(i+1)+" of "+(lastScene+1)+" · "+titles[i])
+    seek.max=lastScene+1
+    seek.value=i+1
+    position(i)
     write("handoff",handoffs[i])
     write("continue",i===lastScene?"↻ Start again":"Next · "+titles[i+1]+" →")
     id("status").hidden=true
@@ -632,6 +653,17 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     write("play",i===0 ? "▶ Play text journey" : "▶ Play tour")
     render(i)
   }
+  seek.oninput=()=>{
+    pause()
+    stopReply()
+    position(seek.valueAsNumber-1)
+  }
+  seek.onchange=()=>{
+    const i=seek.valueAsNumber-1
+    if (view===i) return
+    if (i<2 || key===retrieve().prompt+id("checkpoint").value && (i!==4 || generated)) go(i)
+    else seekTimer=setTimeout(()=>go(i),150)
+  }
   document.querySelectorAll("[data-view]").forEach((el,i)=>el.onclick=()=>go(i))
   id("prev").onclick=()=>go(view-1)
   id("next").onclick=()=>go(view+1)
@@ -659,6 +691,10 @@ footer{padding:16px 0 36px;border-top:1px solid var(--rule)}
     else stopReply()
   })
   id("coordinate").oninput=coordinate
+  id("rowSeek").oninput=()=>{
+    id("query").selectedIndex=id("rowSeek").valueAsNumber-1
+    heatmap()
+  }
   id("layer").onchange=id("head").onchange=id("query").onchange=()=>heatmap()
   id("step").oninput=()=>{stopReply(); prediction()}
   id("replyControl").onclick=()=>{

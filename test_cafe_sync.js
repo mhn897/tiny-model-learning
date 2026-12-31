@@ -2,25 +2,60 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const script = require('node:fs').readFileSync(require.resolve('./cafe-sync.js'),'utf8')
+const platform = require('node:fs').readFileSync(require.resolve('./platform.js'),'utf8')
 
-function player() {
+function player(withMap=false) {
   const nodes = new Map(), timers = new Map()
-  const element = () => ({dataset:{},hidden:false,setAttribute(){},append(){}})
+  const element = () => ({
+    dataset:{},hidden:false,children:[],style:{setProperty(){}},
+    classList:{names:new Set(),add(name){this.names.add(name)},contains(name){return this.names.has(name)},
+      toggle(name,on){if (on) this.names.add(name); else this.names.delete(name)}},
+    setAttribute(name,value){this[name]=value},
+    toggleAttribute(name,on){this[name]=on},
+    addEventListener(name,fn){this['on'+name]=fn},
+    append(...items){this.children.push(...items)},
+    replaceChildren(){this.children=[]},
+    getBoundingClientRect(){return {width:640}},
+    scrollIntoView(){},
+    insertAdjacentHTML(){}
+  })
   const get = name => {
     if (!nodes.has(name)) nodes.set(name,element())
     return nodes.get(name)
   }
   const stage = get('#cafeSync'), titles = [element(),element()]
   stage.querySelectorAll = s => s === '.cafe-frame' ? [element(),element()] : titles
-  const bar = {querySelector:get,insertAdjacentHTML(){},classList:{add(){},toggle(){}}}
+  const bar = get('.pf-bar')
+  bar.querySelector = get
   const frames = [[],[]]
   const art = i => () => Object.assign(e => frames[i].push(e),{
     pause:() => frames[i].push('pause'),resume:() => frames[i].push('resume')
   })
-  const window = {mountCafeArt:art(0),mountLabArt:art(1),explainCafeStep:e => 'About '+e.phase}
-  vm.runInNewContext(script,{window,setTimeout(fn) { timers.set(fn,fn); return fn },clearTimeout:id => timers.delete(id)})
-  const send = window.mountCafeSync(bar,element())
+  const window = {mountCafeArt:art(0),mountLabArt:art(1),explainCafeStep:e => 'About '+e.phase,
+    compareCafeStep:e => ({cafe:'Order '+e.phase,model:'Task '+e.phase,evidence:'Step '+e.step})}
+  const context = {window,setTimeout(fn) { timers.set(fn,fn); return fn },clearTimeout:id => timers.delete(id)}
+  vm.runInNewContext(script,context)
+  let send
+  if (withMap) {
+    vm.runInNewContext(require('node:fs').readFileSync(require.resolve('./cafe-lesson.js'),'utf8'),context)
+    const host = element()
+    host.querySelector = get
+    get('.pf-map').hidden = true
+    for (const selector of ['.pf-bar svg','.pf-board svg']) {
+      const units = Array.from('BPTGR',unit => Object.assign(element(),{dataset:{unit}}))
+      get(selector).querySelectorAll = name => name==='[data-unit]' ? units : []
+    }
+    vm.runInNewContext(platform,{...context,document:{documentElement:element(),createElement:element},
+      matchMedia:() => ({matches:true}),getComputedStyle:() => ({}),ResizeObserver:class {observe(){}}})
+    send = window.mountPlatform(host,element())
+  } else send = window.mountCafeSync(bar,element())
   const push = (phase,event) => send({phase,action:'train',source:'one',labTitle:phase,...event})
+  const seek = value => {
+    const slider = get('.cafe-seek')
+    assert.ok(!slider.disabled)
+    slider.value = String(value)
+    slider.oninput()
+  }
   const click = name => {
     const button = get('.cafe-'+name)
     assert.ok(!button.disabled)
@@ -36,10 +71,12 @@ function player() {
     assert.equal(stage.dataset.phase,phase)
     assert.equal(titles[1].textContent,phase === 'idle' ? 'Watch your text become tokens' : phase)
     assert.equal(get('.cafe-explanation').textContent,'About '+phase)
+    assert.equal(get('.cafe-match').textContent,'Order '+phase)
+    assert.equal(get('.cafe-model').textContent,'Task '+phase)
     assert.deepEqual(frames[0],frames[1])
     assert.equal(frames[0].findLast(e => e.phase)?.phase,phase)
   }
-  return {get,click,timers,tick,push,check,art:frames[0]}
+  return {get,click,timers,tick,push,seek,check,send,art:frames[0]}
 }
 
 test('pause holds both scenes while source guards follow incoming work',() => {
@@ -101,6 +138,9 @@ test('clear and reset erase history and errors interrupt playback',() => {
     check(phase)
     assert.equal(timers.size,0)
     assert.equal(get('.cafe-back').disabled,phase !== 'error')
+    assert.equal(get('.cafe-seek').disabled,phase !== 'error')
+    assert.equal(+get('.cafe-seek').max,phase==='error' ? 3 : 1)
+    assert.equal(get('.cafe-seek').value,get('.cafe-seek').max)
   }
 })
 
@@ -143,7 +183,7 @@ test('draft typing coalesces without replacing a paused frame and saved replies 
 })
 
 test('a full 600 updates fit and overflow never moves a held event',() => {
-  const {click,push,check,art} = player()
+  const {click,push,check,art,get,seek} = player()
   push('send')
   click('pause')
   for (let step=1;step<=600;step++) for (const phase of ['forward','loss','update']) push(phase,{step})
@@ -152,6 +192,85 @@ test('a full 600 updates fit and overflow never moves a held event',() => {
   for (let step=601;step<=5000;step++) push('loss',{step})
   check('forward')
   assert.equal(art.at(-1).step,1)
+  assert.equal(+get('.cafe-seek').max,4096)
+  assert.equal(+get('.cafe-seek').value,1)
+  seek(4095)
+  assert.equal(art.at(-1).step,4999)
   click('live')
   assert.equal(art.at(-1).step,5000)
+  assert.equal(+get('.cafe-seek').value,4096)
+})
+
+test('a range input jumps directly in either direction and cancels autoplay while work queues',() => {
+  const {get,click,seek,push,check,timers,art} = player()
+  const slider = get('.cafe-seek')
+  push('idle')
+  assert.ok(slider.disabled)
+  push('forward',{step:7,index:3,total:6})
+  push('loss',{step:7,loss:2.7,kind:'replay'})
+  push('update',{step:7})
+  const before=art.length
+  seek(2)
+  assert.equal(art.length,before+1)
+  check('forward')
+  assert.equal(art.at(-1).total,6)
+  assert.equal(get('.cafe-evidence').textContent,' · Step 7')
+  assert.equal(get('.cafe-source').textContent,'Recorded event')
+  assert.equal(get('.cafe-badge').textContent,'Paused')
+  push('reply',{step:7})
+  check('forward')
+  assert.equal(+slider.value,2)
+  assert.equal(+slider.max,5)
+  assert.match(slider['aria-valuetext'],/2\/5 · forward/)
+  assert.match(get('.cafe-notice').textContent,/3 waiting/)
+  click('pause')
+  assert.equal(timers.size,1)
+  seek(5)
+  assert.equal(timers.size,0)
+  check('reply')
+  assert.equal(+slider.max,5)
+  seek(1)
+  assert.equal(get('.cafe-source').textContent,'Guide')
+  seek(3)
+  assert.equal(get('.cafe-source').textContent,'Replay')
+  click('live')
+  assert.equal(get('.cafe-source').textContent,'Live event')
+  check('reply')
+})
+
+test('map opened after a seek follows the selected event, including with scenes hidden',() => {
+  const {get,click,seek,push,send} = player(true)
+  const active=() => get('.pf-board svg').querySelectorAll('[data-unit]').find(el => el['data-active']).dataset.unit
+  push('send',{total:3,count:4})
+  push('loss',{step:1,index:1,total:3,loss:2})
+  push('update',{step:1,index:1,total:3,priorLoss:2,loss:1})
+  seek(3)
+  click('toggle')
+  get('.pf-open').onclick()
+  assert.ok(get('.pf-bar').classList.contains('cafe-map'))
+  assert.equal(active(),'G')
+  assert.match(get('.pf-readout .pf-kicker').textContent,/Paused/)
+  assert.equal(get('.pf-readout h3').textContent,'Checking errors · 1 of 3')
+  assert.equal(get('.pf-what').textContent,get('.pf-readout h3').textContent)
+  push('token',{action:'chat',token:'<test>',index:1,top:[{token:'<test>',p:.7}]})
+  assert.equal(active(),'G')
+  assert.ok(get('.pf-best').hidden)
+  seek(4)
+  assert.equal(active(),'R')
+  assert.equal(get('.pf-sub').textContent,'Loss 2.000 → 1.000')
+  assert.match(get('.cafe-evidence').textContent,/2\.000 → 1\.000/)
+  click('toggle')
+  seek(5)
+  assert.equal(active(),'B')
+  assert.match(get('.cafe-evidence').textContent,/<test>.*70\.0%/)
+  assert.equal(get('.pf-readout h3').textContent,'Token 1 · <test>')
+  assert.equal(get('.pf-best').children[1].children[0].textContent,'<test>')
+  click('live')
+  send.beat({kind:'guide',group:'Platform',action:'map',phase:'T',scene:'cut'})
+  assert.equal(active(),'T')
+  assert.equal(get('.pf-readout h3').textContent,'Token splitter')
+  push('clear',{action:'document'})
+  assert.equal(get('.pf-recent').children.length,1)
+  assert.ok(get('.pf-best').hidden)
+  assert.ok(get('.cafe-seek').disabled)
 })

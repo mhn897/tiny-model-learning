@@ -52,13 +52,13 @@ The saved trainer records training and validation loss at step 0, every 30 steps
 
 | Start here | Follow the data |
 | --- | --- |
-| [new.html](../new.html) | Manages cards, live training, chat, and replay. [personal.py](../personal.py) owns the session's model, optimizer, history, and prediction traces. |
-| [cafe-sync.js](../cafe-sync.js) and [cafe-lesson.js](../cafe-lesson.js) | Pair each workshop, guide or studio event with an explanation and two illustrations from [cafe-art.js](../cafe-art.js) and [lab-art.js](../lab-art.js). [Picture controls](workshop.md#follow-the-pictures) browse recent events in this tab without sending requests or changing model state. |
+| [new.html](../new.html) | Manages cards, live training, the four-phase teaching diagram, loss history and chat. [journey.js](../journey.js) replays token choices and attention. [personal.py](../personal.py) owns the session's model, optimizer, history and prediction traces. |
+| [cafe-sync.js](../cafe-sync.js) and [cafe-lesson.js](../cafe-lesson.js) | The [scene timeline](workshop.md#follow-the-pictures) selects one event for [cafe-art.js](../cafe-art.js), [lab-art.js](../lab-art.js) and the workshop’s [platform map](../platform.js). `compareCafeStep` pairs the actions with a reading from that event. `explainCafeStep` explains the connection. Browsing history sends no requests and leaves weights unchanged. |
 | [feedback.js](../feedback.js) and [inference.js](../inference.js) | Pack recent context, run controlled comparisons, and display correction experiments. |
 | [documents.js](../documents.js) and [document-core.js](../document-core.js) | Read text, split it into chunks, prepare practice pairs, and fit excerpts into prompts. [documents.py](../documents.py) extracts PDF and DOCX text in a bounded local subprocess. |
 | [document-vectors.js](../document-vectors.js) and [vector-search.js](../vector-search.js) | Build and search the browser’s document index. [vector-map.js](../vector-map.js) draws the results. [vectors.js](../vectors.js) handles Explore’s separate word and note searches. |
 | [serve.py](../serve.py) | Serves local pages, routes requests, expires sessions, and loads saved models on demand. |
-| [index.html](../index.html) and [studio.html](../studio.html) | Present saved-run comparisons and the café walkthrough. [inspect_model.py](../inspect_model.py) computes attention traces and in-memory practice measurements. |
+| [index.html](../index.html) and [studio.html](../studio.html) | Present saved-run comparisons and the café walkthrough. [walkthrough.js](../walkthrough.js) controls each lesson’s timeline. [practice.js](../practice.js) separates practice phases from the history of updates. [inspect_model.py](../inspect_model.py) computes attention traces and in-memory practice measurements. |
 
 ## Limits
 
@@ -143,7 +143,7 @@ node --test test_cafe_sync.js test_document_core.js test_document_vectors.js
 | The browser can't connect | Leave the server running. If the port is busy, run `.venv/bin/python serve.py --port 8779` and open [the alternate address](http://127.0.0.1:8779/new). |
 | The guide has no report or returns 503 | Start at [the workshop](http://127.0.0.1:8778/new) or [create the default run](workshop.md#saved-runs) and restart the server. |
 | The trainer says the folder exists | Use a fresh `--out` path and pass that same directory to `serve.py --run`. Check for incomplete files if the previous training process stopped early. |
-| The pictures show an earlier step than the training chart | **Pause** holds the pictures while work continues. **Back** and **Next** move one event at a time. **Resume** continues playback. **Live** jumps to the latest event. Pressing a training button again can add another update. |
+| The pictures show an earlier step than the training chart | Dragging the scene timeline or choosing **Pause** holds the pictures and platform map while work continues. **Back** and **Next** move one event at a time. **Resume** continues playback. **Live** jumps to the latest event and follows diagram controls again. Pressing a training button again can add another update. |
 | A question shows `<unk>` or a correction fails | Check spelling and punctuation against this model’s vocabulary. Add missing words to examples and rebuild. |
 | Search shows no passage | Use a distinctive word present in the index and shorten your question. Model embedding search requires a manual selection. |
 | The reader rejects a file | Check the [limits](#limits), remove password protection, or export a shorter plain UTF-8 text sample. |

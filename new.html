@@ -133,7 +133,7 @@ header nav{font-size:15px}
 #chart{width:100%;height:88px;color:var(--jade);display:block}
 #curve{stroke:currentColor;stroke-width:2.5;fill:none;vector-effect:non-scaling-stroke}
 #playhead{fill:var(--warm);stroke:var(--card);stroke-width:2}
-#scrub{flex:1;width:100%;min-width:96px;margin:2px}
+#scrub,#teachPhase{flex:1;width:100%;min-width:96px;margin:2px}
 #position{font:13px var(--mono)}
 #trainbar{padding-block:12px;border-block:1px solid var(--rule)}
 #trainbar .start{gap:6px}
@@ -399,12 +399,17 @@ footer{padding:18px 0 30px}
       </div>
       <div id="lesson">
         <div class="stack">
-          <p class="small">Select a picture to explore each part of one step.</p>
+          <p class="small">Drag through one step or pick a picture. Exploring the phases leaves the weights alone.</p>
           <div id="loop" role="group" aria-label="How training works">
             <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M23 45 17 14l38-7 2 11M25 51l-1-35h39v8M32 23h41v38H32zM40 32h21M40 41h24M40 50h12"/></svg><span>Read examples</span></button>
             <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M12 9h66v38H45L28 59V47H12zM22 28h9M38 28h9M57 22c2-7 14-4 10 2l-5 5v1m0 6h.1"/></svg><span>Guess next tokens</span></button>
             <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M13 15h50v13H13zM13 41h41v13H13zM68 41l10 10m0-10L68 51M69 22l4 4 8-11"/></svg><span>Check guesses</span></button>
             <button><svg viewBox="0 0 90 68" aria-hidden="true"><path d="M14 15h62M14 34h62M14 53h62"/><g fill="var(--card)"><circle cx="30" cy="15" r="6"/><circle cx="58" cy="34" r="6"/><circle cx="39" cy="53" r="6"/></g></svg><span>Adjust weights</span></button>
+          </div>
+          <div class="row start">
+            <label for="teachPhase">Training phase</label>
+            <input id="teachPhase" type="range" min="1" max="4" value="1" aria-controls="loop explain" disabled>
+            <output id="phaseNumber" for="teachPhase">1 / 4</output>
           </div>
           <p class="small" id="explain" aria-live="polite"></p>
         </div>
@@ -572,6 +577,9 @@ footer{padding:18px 0 30px}
     write('stepLabel', 'Step ' + step() + (corrections.has(step()) ? ' · Correction' : step() ? ' · Trained' : ' · Random weights'))
     write('cap', step() + ' / 600')
     $('play').disabled = $('scrub').disabled = busy || !step()
+    $('teachPhase').disabled = busy || !current
+    for (const button of pictures) button.disabled = $('teachPhase').disabled
+    $('explain').setAttribute('aria-live',busy ? 'off' : 'polite')
     feedback?.update({step:step(),vocab:model?.vocab || empty,examples:model?.examples || empty,busy,offline})
     if (page === 4) updateExplorers()
   }
@@ -691,8 +699,23 @@ footer{padding:18px 0 30px}
     const body = JSON.stringify({action,...data,...(model ? {session:model.session} : {}),...(!reset ? {slow:$('slow').checked} : {})})
     const promptWords = pieces(data.prompt ?? reference?.prompt ?? '')
     const words = []
+    let measured
     function publish(event) {
       const detail = {...event,action,source}
+      if (event.phase === 'loss') measured = event
+      if (event.phase === 'update' && measured?.step === event.step) detail.priorLoss = measured?.loss
+      if (event.phase === 'forward' && action === 'correct') detail.target = pieces(data.answer)[0]
+      if (event.phase === 'reply' && action !== 'chat') {
+        const result = event.result
+        Object.assign(detail,result.probe)
+        detail.parameters = result.parameters
+        detail.loss = result.feedback?.after ?? result.loss ?? result.history?.at(-1)?.loss
+        detail.priorLoss = result.feedback?.before
+        if (result.example) {
+          detail.words = result.example.tokens
+          detail.ids = result.example.ids
+        }
+      }
       if (event.phase === 'forward') detail.words = promptWords.concat(words).slice(-3)
       if (event.phase === 'tokens') {
         if (action === 'start') {
@@ -709,7 +732,7 @@ footer{padding:18px 0 30px}
       signal(detail)
       onEvent?.(detail)
     }
-    if (!reset) publish({phase:'send',step:step(),count:fields().length,total:data.steps})
+    if (!reset) publish({phase:'send',step:step(),count:fields().length,total:data.steps,words:promptWords})
     try {
       const response = await fetch(reset ? '/api/personal' : '/api/personal/live',{method:'POST',headers:{'Content-Type':'application/json'},body,cache:'no-store'})
       if (!response.ok) {
@@ -743,6 +766,7 @@ footer{padding:18px 0 30px}
           publish(event)
           if (action === 'train') {
             const frame = ['server','forward','loss','update'].indexOf(event.phase)
+            if (frame >= 0) explain(frame,true)
             pictures.forEach((button,i) => button.classList.toggle('live',i === frame))
           }
           if (event.phase === 'token') {
@@ -1086,26 +1110,31 @@ footer{padding:18px 0 30px}
     }
     explain(picture)
   }
-  function explain(i) {
+  function explain(i,live = false) {
     picture = i
+    $('teachPhase').value = i + 1
+    $('teachPhase').setAttribute('aria-valuetext',(i+1)+' of 4 · '+pictures[i].textContent.trim())
+    write('phaseNumber',(i+1)+' / 4')
     pictures.forEach((el,j) => el.setAttribute('aria-pressed',j === i))
     write('explain',[
       'Lay out the practice cards together. That stack is one batch. The first card starts with “' + reference.prompt + '”. Each position can see its own card up to that point.',
-      'Cover the next word, guess, then uncover the correct word before guessing again. Training uses the correct text so far across both sides of each card. Right now the model would start the answer with “' + current.guess + '”.',
+      'Cover the next word, guess, then uncover the correct word before guessing again. Training uses the correct text so far across both sides of each card.' + (live ? '' : ' At the last check the model would start the answer with “' + current.guess + '”.'),
       'Putting only 1% on the right word costs more points than giving it 40%. Your answer starts with “' + current.target + '”. The less chance the model gives the right pieces, the bigger the average penalty, called loss.',
       'If coffee tastes bitter, which dial could help? Working backward gives a gradient for each setting, a clue to how a small turn would affect loss. An optimizer uses those clues to adjust the weights when you train.'
     ][i])
   }
-  pictures.forEach((button,i) => {
-    button.onclick = () => {
-      explain(i)
-      window.workshopBeat({page:2,kind:'guide',action:'train',phase:['batch','forward','loss','update'][i],
-        scene:['file','brew','score','adjust'][i],step:step(),words:pieces(reference.prompt),
-        token:i === 1 ? current.guess : i === 2 ? current.target : undefined,
-        cafeTitle:['Lay out the recipe cards','Guess the next ingredient','Taste and check','Find the dial to turn'][i],
-        labTitle:['Use all examples together','First guess · '+current.guess,'Target · '+current.target,'Use errors to adjust weights'][i]})
-    }
-  })
+  function inspectPhase(i) {
+    stop()
+    explain(i)
+    window.workshopBeat({page:2,kind:'guide',action:'train',phase:['batch','forward','loss','update'][i],
+      scene:['file','brew','score','adjust'][i],step:step(),words:pieces(reference.prompt),
+      count:model.examples.length,...current,loss:i === 2 ? scores.at(-1).loss : undefined,
+      token:i === 1 ? current.guess : i === 2 ? current.target : undefined,
+      cafeTitle:['Lay out the recipe cards','Guess the next ingredient','Taste and check','Find the dial to turn'][i],
+      labTitle:['Use all examples together','First guess · '+current.guess,'Target · '+current.target,'How weights would change'][i]})
+  }
+  pictures.forEach((button,i) => { button.onclick = () => inspectPhase(i) })
+  $('teachPhase').oninput = e => inspectPhase(e.target.valueAsNumber - 1)
   function stop() {
     clearInterval(tick)
     tick = null
@@ -1126,6 +1155,7 @@ footer{padding:18px 0 30px}
     draw(index)
     window.workshopBeat({page:2,kind:'replay',scene:'score',phase:'loss',action:corrections.has(index)?'correct':'train',
       group:corrections.has(index)?'Correction':'Teach',source:'curve',follow:!!tick,step:index,loss:scores[index].loss,
+      priorLoss:scores[index-1]?.loss,
       cafeTitle:'Read the tasting notes',labTitle:'Recorded loss · '+scores[index].loss.toFixed(3)})
   }
   $('scrub').oninput = e => { stop(); reviewStep(+e.target.value) }

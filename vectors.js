@@ -23,6 +23,9 @@
       .vx .vx-map .vx-number{font:700 13px var(--mono);fill:var(--card)}
       .vx .vx-map [data-index]{cursor:pointer}
       .vx .vx-map [data-index]:hover circle{stroke:var(--blue);stroke-width:3}
+      .vx .vx-map [data-inspected] circle{stroke:var(--warm);stroke-width:3.5}
+      .vx .vx-scrub{display:grid;grid-template-columns:12ch minmax(0,1fr);align-items:center;gap:8px;margin:0 16px;font:600 13px var(--mono);color:var(--blue)}
+      .vx .vx-seek{width:100%;height:32px;margin:0}
       .vx .vx-map .vx-burst{fill:var(--sky);stroke:var(--blue);stroke-width:1;transform-origin:240px 166px;animation:vx-wave .96s ease-out infinite}
       @keyframes vx-wave{from{opacity:.8;transform:scale(.16)}to{opacity:0;transform:scale(1)}}
       .vx .vx-list{display:flex;flex-direction:column;gap:9px;min-width:0;border-left:var(--edge);padding:clamp(14px,2vw,23px)}
@@ -79,6 +82,10 @@
     <div class="vx-grid">
       <figure>
         <svg class="vx-map" viewBox="0 0 480 332" role="img" aria-label="Similarity to the selected query"></svg>
+        <label class="vx-scrub" hidden>
+          <span class="vx-position"></span>
+          <input class="vx-seek" type="range" min="1" value="1" step="1" aria-label="Inspect a vector match by rank">
+        </label>
         <figcaption>Closer to the center means a closer match. The angle simply spaces the dots out.</figcaption>
       </figure>
       <div class="vx-list">
@@ -140,6 +147,7 @@
     const tabs=[...get('tabs').children]
     const word=get('word'), query=get('query'), when=get('when'), notes=get('notes').querySelector('textarea')
     const scan=get('scan'), map=get('map'), rank=get('rank'), use=get('use')
+    const seek=get('seek')
     const reduce=matchMedia('(prefers-reduced-motion: reduce)')
     let state, real=false, mode=0, pool=illustration, timer, pending, selected
     const write=(key,text)=>{get(key).textContent=text}
@@ -185,9 +193,19 @@
       arrows.replaceChildren()
       for (const [i,button] of Array.from(rank.children).entries()) button.setAttribute('aria-pressed',pending.results[i]===item)
       get('read').hidden=!item
-      use.hidden=!mode || !real || !item
+      use.hidden=!mode || !real || !item || pending.results.length<pending.queue.length
       use.disabled=state.busy || state.offline
       if (!item) return
+      const index=pending.results.indexOf(item)
+      get('scrub').hidden=false
+      seek.max=pending.results.length
+      seek.disabled=pending.results.length<2
+      seek.value=index+1
+      const label='Rank '+seek.value+' of '+seek.max
+      write('position',label)
+      seek.setAttribute('aria-valuetext',label+' · '+item.name+' · '+item.score.toFixed(3))
+      map.querySelector('[data-inspected]')?.removeAttribute('data-inspected')
+      map.querySelector('[data-index="'+index+'"]').setAttribute('data-inspected','')
       write('pick',pending.label+' ↔ '+item.name+' · '+item.score.toFixed(3))
       const angle=Math.acos(item.score)*180/Math.PI
       arrows.setAttribute('aria-label','Angle between the two vectors · '+angle.toFixed(1)+' degrees')
@@ -215,7 +233,8 @@
     }
 
     function beat(item,scanning=false,follow=false) {
-      const index=pending.results.length, total=pending.queue.length
+      const index=scanning ? pending.results.length : pending.results.indexOf(item)+1
+      const total=pending.queue.length
       window.workshopBeat?.({page:4,kind:real?'live':'guide',source:'explore-scan',follow,
         action:'explore',phase:scanning?'compare':'pick',scene:scanning?'search':'match',
         score:item.score,index,total,words:[pending.label,item.name],
@@ -228,7 +247,7 @@
       results.sort((a,b)=>b.score-a.score || a.index-b.index)
       write('count',results.length+' / '+queue.length+' checked')
       draw(label,results,scanning)
-      if (pending.interactive && !state.busy) beat(results[0],scanning,follow)
+      if (pending.interactive && !pending.inspected && !state.busy) beat(results[0],scanning,follow)
       rank.replaceChildren()
       results.slice(0,mode?6:4).forEach(({name,score},i)=>{
         const button=document.createElement('button')
@@ -245,10 +264,10 @@
         button.title=name
         rank.append(button)
       })
+      showMatch(pending.inspected || results[0])
       if (scanning) return
       timer=null
       scan.textContent='Search vectors'
-      showMatch(results[0])
       const tie=results.length>1 && Math.abs(results[0].score-results[1].score)<1e-10
       const advice=mode?'Select a note and inspect it before using it. Similarity alone cannot verify a fact.':
         !real?'These directions are invented. Build a random model in Examples to see your own numbers.':
@@ -261,6 +280,10 @@
       timer=pending=selected=null
       scan.textContent='Search vectors'
       rank.replaceChildren()
+      get('scrub').hidden=true
+      seek.disabled=true
+      seek.max=seek.value=1
+      seek.removeAttribute('aria-valuetext')
       get('read').hidden=true
       use.hidden=true
       for (const field of ['message','tip','count','pick','insight']) write(field,'')
@@ -320,6 +343,13 @@
         showMatch(match)
         beat(match)
       }
+    }
+    seek.oninput=()=>{
+      const match=pending?.results[seek.valueAsNumber-1]
+      if (!match) return
+      pending.inspected=match
+      showMatch(match)
+      beat(match)
     }
     map.onclick=e=>{
       const point=e.target.closest('[data-index]')

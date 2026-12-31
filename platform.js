@@ -100,7 +100,7 @@
       </div>
       <button class="pf-open" type="button" aria-controls="pf-panel" aria-label="Map of the local platform" aria-expanded="false">Map</button>
     </div>
-    <section class="pf-map" id="pf-panel" aria-label="Live platform map" hidden>
+    <section class="pf-map" id="pf-panel" aria-label="Platform map for the selected event" hidden>
       <div class="pf-grid">
         <div class="pf-board"><svg role="group" aria-label="Components on this Mac. Choose one to learn what it does."></svg></div>
         <div class="pf-readout">
@@ -109,7 +109,7 @@
           <div class="pf-recent"></div>
         </div>
       </div>
-      <div class="pf-tip">Follow an order through the café. Select a picture to see its job. The lights show real work on this Mac. Your run stays in memory for up to 30 idle minutes. No cloud calls or saved demo weights.</div>
+      <div class="pf-tip">Drag the timeline to follow a recorded step or select a picture to see its job. The lights follow the selected event. Your run stays in memory for up to 30 idle minutes. No cloud calls or saved demo weights.</div>
     </section>`
 
   const desktop = {
@@ -219,12 +219,13 @@
     const get=selector=>host.querySelector(selector)
     const bar=get('.pf-bar'), map=get('.pf-map'), open=get('.pf-open')
     const board=get('.pf-board svg'), strip=get('.pf-bar svg')
-    const beat=window.mountCafeSync?.(bar,open)
+    const beat=window.mountCafeSync?.(bar,open,present)
     const recent=get('.pf-recent'), best=get('.pf-best')
     const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-    let shape, trail='', chain='', last='', priorLoss
+    let shape, trail='', last=''
     draw(strip,compact)
     function highlight(svg,animate=false) {
+      for (const packet of svg.querySelectorAll('.pf-pulse')) packet.remove()
       for (const unit of svg.querySelectorAll('[data-unit]')) {
         const hot=trail.endsWith(unit.dataset.unit)
         unit.toggleAttribute('data-active',hot)
@@ -264,6 +265,7 @@
     }
     function expand(show) {
       map.hidden=!show
+      bar.classList.toggle('cafe-map',show)
       open.setAttribute('aria-expanded',String(show))
       toggle.setAttribute('aria-expanded',String(show))
       resize()
@@ -279,14 +281,14 @@
     function inspect(event) {
       const id=event.target.closest('[data-unit]')?.dataset.unit
       if (!id) return
-      const [name,sub,copy]=devices[id]
-      panel('Explore · '+sub,name,copy)
+      const [name,sub]=devices[id]
       const [scene,cafeTitle]={
         B:['write','Write at the counter'], P:['send','Send the ticket to the kitchen'],
         T:['cut','Split the order into items'], G:['brew','Brew using the current settings'], R:['file','Keep cards on the counter']
       }[id]
-      beat?.({scene,kind:'guide',group:'Platform',action:'map',phase:id,cafeTitle,labTitle:name+' · '+sub})
-      best.hidden=true
+      const frame={scene,kind:'guide',group:'Platform',action:'map',phase:id,cafeTitle,labTitle:name+' · '+sub}
+      if (beat) beat(frame)
+      else present([frame],0,'live')
     }
     board.addEventListener('click',inspect)
     board.addEventListener('keydown',event=>{
@@ -312,15 +314,14 @@
       clock.textContent=stamp
       summary.textContent=title
       row.append(clock,summary)
-      recent.prepend(row)
-      while (recent.childElementCount>4) recent.lastChild.remove()
+      recent.append(row)
     }
     function choices(top,index) {
       best.replaceChildren()
       best.hidden=!top?.length
       if (!top?.length) return
       const caption=document.createElement('small')
-      caption.textContent='Last prediction · token '+index
+      caption.textContent=index ? 'Prediction · token '+index : 'Prediction'
       best.append(caption)
       for (const option of top) {
         const row=document.createElement('div')
@@ -333,41 +334,72 @@
         best.append(row)
       }
     }
-    function signal(event) {
-      const phase=event.phase
-      if (phase==='idle' && last) return
-      const [path,title,copy]=explain(event)
-      const group=phase==='idle'?'Local':phase==='preview'?'Preview':phase==='error'?'Stopped':phase==='reset'?'Reset':
-        event.action==='document'?'Documents':event.action==='correct'?'Correction':event.action==='train'?'Train':event.action==='chat'?chatStages[event.source] || 'Chat':'Build'
-      if (beat?.({...event,group:phase==='idle' ? 'Examples' : group,labTitle:title})===false) return
-      trail=path
-      const stamp=new Date().toTimeString().slice(0,8)
-      if (phase==='reset'||(phase==='send'&&event.action==='start')) recent.replaceChildren()
-      if (phase==='preview'&&last==='preview') recent.firstChild?.remove()
-      if (phase==='forward') priorLoss=undefined
-      if (phase==='loss'&&Number.isFinite(event.loss)) priorLoss=event.loss
-      let score=''
-      if ((phase==='loss'||phase==='update')&&Number.isFinite(event.loss)) {
-        const before=phase==='update'&&Number.isFinite(priorLoss)?priorLoss.toFixed(3)+' → ':''
-        score=(event.action==='correct'?'Answer loss ':'Loss ')+before+event.loss.toFixed(3)
+    function score(event,previous) {
+      if (!['loss','update'].includes(event.phase) || !Number.isFinite(event.loss)) return ''
+      const prior=event.priorLoss ?? (previous?.phase==='loss' ? previous.loss : undefined)
+      const before=event.phase==='update' && Number.isFinite(prior) ? prior.toFixed(3)+' → ' : ''
+      return (event.action==='correct'?'Answer loss ':'Loss ')+before+event.loss.toFixed(3)
+    }
+    function replySoFar(events,cursor) {
+      const words=[]
+      for (let i=cursor;i>=0 && words.length<24;i--) {
+        const entry=events[i]
+        if (entry.action!=='chat'||entry.kind!=='live'||!['token','forward','reply'].includes(entry.phase)) break
+        if (entry.phase==='reply' && i!==cursor) break
+        if (entry.phase==='token') words.unshift(entry.token==='<eos>'?'✓ End':entry.token)
       }
-      if (phase!=='idle') record(stamp,score || title)
-      if (event.action==='document' || ['send','reset','preview','error'].includes(phase)) chain=''
-      if (phase==='token') chain+=(chain?' ':'')+(event.token==='<eos>'?'✓ End':event.token)
+      return words.join(' ')
+    }
+    function describeMap(event) {
+      if (event.stamp) return explain(event)
+      if (event.action==='map') {
+        const [name,,copy]=devices[event.phase]
+        return [event.phase,name,copy]
+      }
+      const path=event.source==='journey' ? {tokens:'T',attention:'G',token:'GPB'}[event.phase] :
+        event.action==='train' || event.action==='correct' ? {batch:'R',forward:'G',loss:'G',update:'GR'}[event.phase] : 'B'
+      return [path || 'B',event.labTitle,window.explainCafeStep?.(event) || event.cafeTitle]
+    }
+    function present(events,cursor,playback) {
+      const event=events[cursor], previous=events[cursor-1]
+      const {phase,group,stamp}=event
+      const [path,title,copy]=describeMap(event)
+      trail=path
+      const status=playback==='paused'?'Paused':playback==='playing'?'Replay':event.kind==='guide'?'Guide':event.kind==='replay'?'Replay':'Live'
+      const label=status+' · '+group
       const mode=event.action==='train' || event.action==='correct' || phase==='error'?'warm':event.action==='chat'?'jade':'blue'
       host.style.setProperty('--pf-main','var(--'+mode+')')
       host.style.setProperty('--pf-tint','var(--'+({warm:'peach',jade:'mint',blue:'sky'})[mode]+')')
-      get('.pf-bar .pf-kicker').textContent=phase==='idle'?'Local':'Live · '+group
-      get('.pf-time').textContent=phase==='idle'?'':stamp
+      get('.pf-bar .pf-kicker').textContent=label
+      get('.pf-time').textContent=stamp || ''
       get('.pf-what').textContent=title
       const subtitle=get('.pf-sub')
-      subtitle.textContent=chain || score || copy
-      if (chain) subtitle.scrollLeft=subtitle.scrollWidth
-      panel(group+' · '+(phase==='idle'?'ready':stamp),title,copy)
-      if (phase==='token') choices(event.top,event.index)
-      else if (!['forward','reply'].includes(phase)||event.action!=='chat') choices()
-      highlight(strip,true)
-      if (!map.hidden) highlight(board,true)
+      const chain=replySoFar(events,cursor)
+      subtitle.textContent=chain || score(event,previous) || copy
+      if (chain && !bar.classList.contains('cafe-open')) subtitle.scrollLeft=subtitle.scrollWidth
+      panel(stamp ? label+' · '+stamp : label,title,copy)
+      recent.replaceChildren()
+      for (let i=cursor;i>=0 && i>cursor-4;i--) {
+        const entry=events[i]
+        if (entry.phase==='idle') break
+        record(entry.stamp || entry.kind,score(entry,events[i-1]) || entry.labTitle)
+        if (entry.phase==='send' && entry.action==='start') break
+      }
+      const prediction=event.action==='chat' && ['forward','reply'].includes(phase) && previous?.phase==='token' ? previous : event
+      choices(prediction.top,prediction.index)
+      const animate=playback!=='paused'
+      highlight(strip,animate)
+      if (!map.hidden) highlight(board,animate)
+    }
+    function signal(event) {
+      const phase=event.phase
+      if (phase==='idle' && last) return
+      const group=phase==='idle'?'Examples':phase==='preview'?'Preview':phase==='error'?'Stopped':phase==='reset'?'Reset':
+        event.action==='document'?'Documents':event.action==='correct'?'Correction':event.action==='train'?'Train':event.action==='chat'?chatStages[event.source] || 'Chat':'Build'
+      const frame={...event,group,stamp:new Date().toTimeString().slice(0,8),labTitle:explain(event)[1]}
+      if (beat) {
+        if (beat(frame)===false) return
+      } else present([frame],0,'live')
       last=phase
     }
     signal.beat=beat

@@ -15,7 +15,7 @@ Choose **Try the lighthouse sample**. The first card asks “Who keeps the light
 The model reads pieces of text called **tokens**. A token ID works like an item number on a menu. The number identifies a token. The model learns a separate list of numbers for each token, called an **embedding**.
 
 1. At step 0, use **Replay** to inspect the untrained reply. Random weights can give you repetition, an immediate stop, or a correct guess by chance.
-2. Select **Inspect the first guess**. The model sees the sequence up to `<answer>`. The bar shows the probability of `mira`, even if another token leads. Explore the four training pictures, then choose **Adjust once (+1 step)**.
+2. Select **Inspect the first guess**. The model sees the sequence up to `<answer>`. The bar shows the probability of `mira`, even if another token leads. Drag **Training phase** through the four pictures or select one directly. At **Guess next tokens**, compare the model’s top guess with the target. Choose **Adjust once (+1 step)** to train.
 3. Compare the bar, the winning guess, and **Training loss**. Loss averages the penalty for unlikely correct tokens across all the cards. One update can lower the average while making a particular guess worse. A higher probability for `mira` can still leave it in second place.
 4. Under **More steps**, try **+5**, **+30**, or **+120**. Replay an earlier point on the chart. The chart shows the recorded score and the weights stay at the latest step.
 5. In **Chat**, ask the first question. Select a prediction to see its leading alternatives. Switch attention heads to see which earlier tokens each head weighted. One head gives a partial view of the calculation.
@@ -24,16 +24,22 @@ The model reads pieces of text called **tokens**. A token ID works like an item 
 
 ### Follow the pictures
 
-One training step includes several events. Try this during your first prediction to see exactly when the weights change.
+The **Scene timeline** moves both pictures together. In the workshop it also controls the platform map. Read across from **The café** to **In the app**, then look below for the values or example behind the comparison. Try following one training step.
 
 1. After **Inspect the first guess**, choose **Pause** beside the café and model pictures. Select **Adjust once (+1 step)** just once.
-2. Use **Next** to move through the events as they arrive. Read the explanation at each stop. The barista guesses what comes next while the model makes predictions. Tasting the drink corresponds to measuring loss. The less probability the model assigns to the right tokens, the greater the penalty.
-3. Predict what happens when the barista turns the dials, then choose **Next**. The optimizer updates the weights. Use **Back** to compare that event with the taste check. You’re looking at the same training step. Pressing **Adjust once (+1 step)** again would train again.
-4. The event counter shows how many events are waiting. Choose **Resume** to play through them or **Live** to jump straight to the newest event.
+2. Drag the slider to the taste check or use **Next** as events arrive. The model has scored its guesses. The loss here measures the average penalty on the practice cards before the weights change.
+3. Choose **Next**. The barista turns the dials and the optimizer adjusts the weights. Read the two loss values from left to right to see what changed. Use **Back** to confirm that the first value came from the taste check.
+4. Choose **Resume** to play the events waiting for you or **Live** to jump straight to the newest one. To see a different comparison, inspect a chat reply. Looking up menu codes shows tokens paired with their IDs. Serving the next item shows the chosen token and its probability when available.
 
-The same picture controls work in the [guide](http://127.0.0.1:8778/) and [café studio](http://127.0.0.1:8778/studio). The **Live** badge marks current actions and server events. **Guide** explains an example. **Replay** revisits recorded results. In the workshop, **Slow down live steps** gives you more time between events.
+The same picture controls work in the [guide](http://127.0.0.1:8778/) and [café studio](http://127.0.0.1:8778/studio). The label below the pictures tells you where the comparison came from. **Live event** marks a workshop action or server event. That same event reads **Recorded event** when you pause or revisit it. **Guide** walks through an example. **Replay** revisits a recorded result. In the workshop, **Slow down live steps** gives you more time between events.
 
-**Pause** holds only the two pictures and their explanation. Training, replies and any tour or chart playback keep going. Use the tour or chart’s own controls to pause it too. The picture controls send no requests and keep recent events only in this tab. Reloading clears them.
+Dragging the scene timeline pauses the pictures just like **Pause**. Training, replies and independent diagrams can keep going. The timeline only reads recent events in this tab. Reloading clears them.
+
+If the pictures are paused, choose **Live** to follow a diagram’s own slider again. You can explore without adding a training step.
+
+- In **Teach**, the phase slider follows live updates and becomes available again when the run finishes. The loss chart and chat replay sliders browse recorded steps and token choices.
+- Use the slider inside a guide lesson to revisit a step. In the studio, choose a tour scene, then explore practice phases, token coordinates, attention rows or reply choices.
+- In **Explore**, move through vector matches by rank. On a document map, inspect a chunk by number before choosing a passage.
 
 ## Context and corrections
 

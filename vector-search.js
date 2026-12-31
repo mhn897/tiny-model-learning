@@ -40,7 +40,8 @@
     const inspect = page => (item,target) => {
       const show = details(item,target)
       window.workshopBeat?.({page,kind:'live',action:'document',phase:'inspect',scene:target ? 'search' : 'encode',
-        ...show,cafeTitle:'Read a recipe card',labTitle:'Inspect chunk #' + item.chunk.id + ' only'})
+        mode:page === 3 ? chat('Mode').value : get('Mode').value,total:chunks.length,...show,
+        cafeTitle:'Read a recipe card',labTitle:'Inspect chunk #' + item.chunk.id + ' only'})
     }
     const docMap = window.mountVectorMap(get('Map'),{onInspect:inspect(5),select:hit => choose(hit,get('Query').value.trim())})
     const chatMap = window.mountVectorMap(chat('Map'),{onInspect:inspect(3),select:hit => {
